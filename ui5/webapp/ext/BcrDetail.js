@@ -1,13 +1,17 @@
 sap.ui.define([
-  "sap/m/Dialog", "sap/m/Button", "sap/m/ScrollContainer", "sap/ui/core/HTML"
-], function (Dialog, Button, ScrollContainer, HTML) {
+  "sap/m/Dialog", "sap/m/Button", "sap/m/ScrollContainer", "sap/ui/core/HTML", "sap/m/MessageToast"
+], function (Dialog, Button, ScrollContainer, HTML, MessageToast) {
   "use strict";
 
-  // Full Baseline Change Request detail, matching the prototype's 9-section slide-out.
-  // Opened from the Fiori elements list via a routing override (ext/ListReportExt),
-  // reading the rich change data (ported from bcr-data.js) by BCR ID.
+  // Full Baseline Change Request detail, shown inside the same 3-step wizard chrome
+  // as the create flow. Opened from the Fiori elements list via a routing override
+  // (ext/ListReportExt), reading the rich change data (ported from bcr-data.js) by
+  // BCR ID. The wizard parks on the step matching the request's status; pending
+  // requests can be advanced (Draft → In Review → Approved), which updates the list.
 
   var _dataPromise = null, _dialog = null, _html = null;
+  var _advanceBtn = null, _closeBtn = null;          // dialog footer
+  var _curId = null, _curRec = null, _curCtx = null;  // request on screen + its list row context
   // Records created this session (full detail), keyed by BCR id — checked before
   // the static bcr.json so a freshly created change opens with everything entered.
   var _overrides = {};
@@ -136,6 +140,73 @@ sap.ui.define([
       section(9, "Disposition / Log Entry", s9);
   }
 
+  // ---------- Wizard chrome for an existing request ----------
+  // Status → step: Draft = 1 (created), Submitted/In Review/Pending/Rejected = 2
+  // (in approval), Approved = 3 (complete).
+  function stepOf(status) {
+    var s = String(status || "").toLowerCase();
+    if (s.indexOf("approved") >= 0) { return 3; }
+    if (s.indexOf("draft") >= 0) { return 1; }
+    return 2;
+  }
+  // The forward action available from the current status (null = terminal/read-only).
+  function nextAction(status) {
+    var s = String(status || "").toLowerCase();
+    if (s.indexOf("draft") >= 0) { return { label: "Send for Approval", to: "In Review" }; }
+    if (s.indexOf("submit") >= 0 || s.indexOf("review") >= 0 || s.indexOf("pending") >= 0) { return { label: "Mark Approved", to: "Approved" }; }
+    return null;   // Approved or Rejected
+  }
+  function stepperHtml(step) {
+    function cls(n) { return "bw-step" + (n === step ? " is-active" : "") + (n < step ? " is-done" : ""); }
+    return '<ol class="bw-steps">' +
+      '<li class="' + cls(1) + '"><span class="bw-num">1</span><span class="bw-lbl">Create the Change</span></li>' +
+      '<li class="' + cls(2) + '"><span class="bw-num">2</span><span class="bw-lbl">Send for Approval</span></li>' +
+      '<li class="' + cls(3) + '"><span class="bw-num">3</span><span class="bw-lbl">Approval Complete</span></li>' +
+      "</ol>";
+  }
+  function stageBanner(status) {
+    var s = String(status || "").toLowerCase(), cfg;
+    if (s.indexOf("approved") >= 0) { cfg = { cls: "ok", ic: "✓", t: "Approved and recorded in the Change Control Log." }; }
+    else if (s.indexOf("reject") >= 0) { cfg = { cls: "bad", ic: "✕", t: "Rejected by the Change Control Board." }; }
+    else if (s.indexOf("draft") >= 0) { cfg = { cls: "info", ic: "1", t: "Draft — not yet submitted for approval." }; }
+    else { cfg = { cls: "warn", ic: "2", t: "In approval — awaiting a Change Control Board decision." }; }
+    return '<div class="bw-stage ' + cfg.cls + '"><span class="ic">' + cfg.ic + "</span>" +
+      "<span><b>" + esc(status || "—") + "</b> — " + esc(cfg.t) + "</span></div>";
+  }
+
+  function renderCurrent() {
+    var b = _curRec;
+    if (!b) { return; }
+    var step = stepOf(b.status), act = nextAction(b.status);
+    _dialog.setTitle(b.id + (b.title ? " — " + b.title : ""));
+    _html.setContent('<div class="bw">' + stepperHtml(step) +
+      '<div class="bcrd-wrap">' + stageBanner(b.status) + buildHtml(b) + "</div></div>");
+    if (act) { _advanceBtn.setText(act.label).setVisible(true).setEnabled(true); }
+    else { _advanceBtn.setVisible(false); }
+  }
+
+  function advance() {
+    var b = _curRec, act = b && nextAction(b.status);
+    if (!b || !act) { _dialog.close(); return; }
+    _advanceBtn.setEnabled(false);
+    b.status = act.to;
+    if (act.to === "Approved") {
+      b.disposition = "Approved";
+      (b.approvals || []).forEach(function (a) { if (!a.decision || a.decision === "Pending") { a.decision = "Approved"; } });
+    }
+    // Reflect the new status in the list row (OData two-way binding), tolerate a mock
+    // that cannot persist the PATCH — the detail override keeps the advanced state.
+    try {
+      if (_curCtx && typeof _curCtx.setProperty === "function") {
+        var p = _curCtx.setProperty("Status", b.status);
+        if (p && typeof p.catch === "function") { p.catch(function () { /* mock may reject update */ }); }
+      }
+    } catch (e) { /* no-op */ }
+    _overrides[_curId] = b;   // persist advanced detail for this session
+    renderCurrent();
+    MessageToast.show("Change request " + b.id + " is now " + b.status + ".");
+  }
+
   function loadData() {
     if (!_dataPromise) {
       _dataPromise = fetch(sap.ui.require.toUrl("dassian/tpm/ui5/model/bcr.json")).then(function (r) { return r.json(); });
@@ -147,11 +218,13 @@ sap.ui.define([
     if (_dialog) { return _dialog; }
     _html = new HTML();
     var sc = new ScrollContainer({ height: "100%", width: "100%", horizontal: false, vertical: true, content: [_html] });
+    _advanceBtn = new Button({ type: "Emphasized", visible: false, press: advance });
+    _closeBtn = new Button({ text: "Close", press: function () { _dialog.close(); } });
     _dialog = new Dialog({
       title: "Baseline Change Request",
       contentWidth: "1040px", contentHeight: "84%", resizable: true, draggable: true,
       content: [sc],
-      endButton: new Button({ text: "Close", press: function () { _dialog.close(); } })
+      buttons: [_advanceBtn, _closeBtn]
     });
     view.addDependent(_dialog);
     return _dialog;
@@ -161,21 +234,24 @@ sap.ui.define([
     // Store a full (session-created) record so it opens with all its detail.
     register: function (rec) { if (rec && rec.id) { _overrides[rec.id] = rec; } },
 
-    open: function (view, id) {
+    // ctx (optional) is the list row's binding context, used to push a status change
+    // back into the list when the request is advanced.
+    open: function (view, id, ctx) {
+      _curId = id;
+      _curCtx = ctx || null;
+      ensureDialog(view);
       if (_overrides[id]) {
-        var o = _overrides[id], dlg0 = ensureDialog(view);
-        dlg0.setTitle(o.id + (o.title ? " — " + o.title : ""));
-        _html.setContent('<div class="bcrd-wrap">' + buildHtml(o) + "</div>");
-        dlg0.open();
+        _curRec = _overrides[id];
+        renderCurrent();
+        _dialog.open();
         return;
       }
       loadData().then(function (rows) {
         var b = (rows || []).filter(function (x) { return x.id === id; })[0];
         if (!b) { return; }
-        var dlg = ensureDialog(view);
-        dlg.setTitle(b.id + (b.title ? " — " + b.title : ""));
-        _html.setContent('<div class="bcrd-wrap">' + buildHtml(b) + "</div>");
-        dlg.open();
+        _curRec = b;
+        renderCurrent();
+        _dialog.open();
       });
     }
   };

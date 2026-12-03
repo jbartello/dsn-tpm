@@ -17,7 +17,7 @@ sap.ui.define([
           var ctx = mParams && mParams.bindingContext;
           if (!ctx || typeof ctx.getPath !== "function") { return false; }
           if (ctx.getPath().indexOf("/BaselineChanges") !== 0) { return false; }
-          BcrDetail.open(this.base.getView(), ctx.getProperty("ID"));
+          BcrDetail.open(this.base.getView(), ctx.getProperty("ID"), ctx);
           return true;   // cancel the default FE navigation
         }
       }

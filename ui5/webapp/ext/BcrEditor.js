@@ -10,6 +10,8 @@ sap.ui.define([
   // new row shows everything that was entered).
 
   var _dialog = null, _html = null, _host = null, _bound = false, _seq = null;
+  var _sc = null, _backBtn = null, _cancelBtn = null, _nextBtn = null;   // wizard chrome
+  var _idx = 1, _record = null;                                          // current step (1..3), collected request
 
   var TYPES = [
     ["BCR-P", "Internal replanning within the PMB (no CBB change)"],
@@ -17,7 +19,11 @@ sap.ui.define([
     ["BCR-C", "CBB / authorized scope change (Contracting Officer action)"],
     ["FCR", "Forecast / EAC change only (no budget movement)"]
   ];
-  var PRIORITIES = ["Routine", "Urgent", "Emergency"];
+  var PRIORITIES = [
+    ["Routine", "Routine (Change must happen within 30 days)"],
+    ["Urgent", "Urgent (Change must happen within 10 days)"],
+    ["Emergency", "Emergency (Change must happen within current week)"]
+  ];
   var STATUSES = ["Draft", "Submitted", "In Review", "Approved", "Rejected"];
   var DISPOS = ["Draft", "In Review", "Pending CCB", "Approved", "Approved w/ conditions", "Rejected", "Deferred"];
   var DECISIONS = ["Pending", "Approved", "Rejected", "N/A"];
@@ -35,7 +41,11 @@ sap.ui.define([
   function num(n) { var v = parseFloat(String(n == null ? "" : n).replace(/[, ]/g, "")); return isNaN(v) ? 0 : v; }
   function money(n) { return num(n).toLocaleString("en-US", { maximumFractionDigits: 0 }); }
   function opt(list, sel) {
-    return list.map(function (o) { var v = Array.isArray(o) ? o[0] : o; return "<option" + (v === sel ? " selected" : "") + ">" + esc(v) + "</option>"; }).join("");
+    return list.map(function (o) {
+      var v = Array.isArray(o) ? o[0] : o;        // stored value
+      var label = Array.isArray(o) ? o[1] : o;    // shown text (may expand on the value)
+      return '<option value="' + esc(v) + '"' + (v === sel ? " selected" : "") + ">" + esc(label) + "</option>";
+    }).join("");
   }
   function prog() {
     try { return _host.getModel("ui").getProperty("/program") || "DEMO"; } catch (e) { return "DEMO"; }
@@ -265,9 +275,153 @@ sap.ui.define([
     return "BCR-2026-" + String(_seq).padStart(3, "0");
   }
 
-  function save(id) {
-    var rec = collect(id);
-    if (!rec.title) { rec.title = "Untitled change request"; }
+  // ---------- Wizard: step 2 (review) + step 3 (confirmation) markup ----------
+  function typeLabel(code) {
+    for (var i = 0; i < TYPES.length; i++) { if (TYPES[i][0] === code) { return TYPES[i][0] + " — " + TYPES[i][1]; } }
+    return code || "—";
+  }
+  function rf(label, value) {
+    return '<div class="bcrd-fld"><div class="bcrd-lbl">' + esc(label) + '</div>' +
+      '<div class="bcrd-val">' + esc(value == null || value === "" ? "—" : value) + "</div></div>";
+  }
+
+  function reviewHtml(rec) {
+    var b = rec.baseline || {};
+    function aft(k) { var r = b[k] || { before: 0, change: 0 }; return num(r.before) + num(r.change); }
+    var cbb = aft("cbb"), pmb = aft("pmb"), mr = aft("mr");
+    var balanced = Math.abs(cbb - (pmb + mr)) < 0.5;
+    var moveTotal = (rec.budgetMoves || []).reduce(function (t, m) { return t + num(m.dollars); }, 0);
+    var moveHours = (rec.budgetMoves || []).reduce(function (t, m) { return t + num(m.hours); }, 0);
+    var affects = [];
+    if (rec.affects) { if (rec.affects.scope) { affects.push("Scope"); } if (rec.affects.budget) { affects.push("Budget"); } if (rec.affects.schedule) { affects.push("Schedule"); } }
+    var appr = (rec.approvals || []).filter(function (a) { return (a.role && a.role.trim()) || (a.name && a.name.trim()); });
+    var apprRows = appr.length ? appr.map(function (a) {
+      return "<tr><td>" + esc(a.role || "—") + "</td><td>" + esc(a.name || "—") + '</td><td><span class="bcrd-dec warn">Pending</span></td></tr>';
+    }).join("") : '<tr><td colspan="3" class="bcrd-empty">No approvers listed — go back to step 1 to add them if required.</td></tr>';
+
+    return '<div class="be-form">' +
+      '<p class="bw-lead">Review the request below, then route it to the approval chain. <b>Nothing is recorded until you choose “Send for Approval.”</b></p>' +
+      '<div class="bcrd-sec"><h3>Request Summary</h3><div class="bcrd-in"><div class="bcrd-grid">' +
+        rf("BCR Number", rec.id) + rf("Revision", rec.rev) + rf("Change Type", typeLabel(rec.type)) +
+        rf("Priority", rec.priority) + rf("Program / Project", rec.prog) + rf("Originator", rec.originator) +
+        rf("Date Submitted", rec.dateSubmitted) +
+        rf("Customer-directed", rec.customerDirected ? ("Yes" + (rec.customerRef ? " (" + rec.customerRef + ")" : "")) : "No") +
+        rf("Affects", affects.length ? affects.join(", ") : "—") +
+      "</div></div></div>" +
+      '<div class="bcrd-sec"><h3>Description</h3><div class="bcrd-in"><div class="bcrd-stack">' +
+        '<div class="bcrd-fld"><div class="bcrd-lbl">Description of change</div><div class="bcrd-val">' + esc(rec.description || "—") + "</div></div>" +
+        '<div class="bcrd-fld"><div class="bcrd-lbl">Impact if not approved</div><div class="bcrd-val">' + esc(rec.impactIfNot || "—") + "</div></div>" +
+      "</div></div></div>" +
+      '<div class="bcrd-sec"><h3>Baseline &amp; Budget Impact</h3><div class="bcrd-in">' +
+        '<table class="bcrd-tbl"><thead><tr><th>Measure</th><th class="bcrd-num">Value</th></tr></thead><tbody>' +
+          '<tr><td>CBB (after)</td><td class="bcrd-num">' + money(cbb) + "</td></tr>" +
+          '<tr><td>PMB (after)</td><td class="bcrd-num">' + money(pmb) + "</td></tr>" +
+          '<tr><td>MR (after)</td><td class="bcrd-num">' + money(mr) + "</td></tr>" +
+          '<tr><td>Budget moved (total $)</td><td class="bcrd-num">' + money(moveTotal) + "</td></tr>" +
+          '<tr><td>Budget moved (hours)</td><td class="bcrd-num">' + money(moveHours) + "</td></tr>" +
+          "<tr><td>Affected control accounts</td><td class=\"bcrd-num\">" + (rec.affectedWork || []).length + "</td></tr>" +
+          "<tr><td>Schedule changes</td><td class=\"bcrd-num\">" + (rec.schedule || []).length + "</td></tr>" +
+        "</tbody></table>" +
+        '<div class="bcrd-balance ' + (balanced ? "ok" : "bad") + '">' +
+          (balanced ? "✓ Balanced: CBB = PMB + MR" : "✗ Out of balance: CBB ≠ PMB + MR — review step 1 before sending") + "</div>" +
+      "</div></div>" +
+      '<div class="bcrd-sec"><h3>Approval Routing</h3><div class="bcrd-in">' +
+        '<table class="bcrd-tbl"><thead><tr><th>Role</th><th>Name</th><th>Decision</th></tr></thead><tbody>' + apprRows + "</tbody></table>" +
+        '<div class="be-fld be-wide" style="margin-top:12px"><label>Comments to approvers (optional)</label>' +
+        '<textarea id="be_apprNote" class="bw-apprnote" placeholder="Add any context for the approval chain…"></textarea></div>' +
+      "</div></div>" +
+      "</div>";
+  }
+
+  function completeHtml(rec) {
+    var appr = (rec.approvals || []).filter(function (a) { return (a.role && a.role.trim()) || (a.name && a.name.trim()); });
+    var apprRows = appr.length ? appr.map(function (a) {
+      return "<tr><td>" + esc(a.role || "—") + "</td><td>" + esc(a.name || "—") + '</td><td><span class="bcrd-dec ok">Approved</span></td></tr>';
+    }).join("") : '<tr><td colspan="3" class="bcrd-empty">Approved by the Change Control Board.</td></tr>';
+
+    return '<div class="be-form">' +
+      '<div class="bw-done-banner"><div class="bw-check">✓</div><div>' +
+        "<h3>Approval Complete</h3>" +
+        "<p>Baseline Change Request <b>" + esc(rec.id) + "</b> has been approved and recorded in the Change Control Log.</p></div></div>" +
+      '<div class="bcrd-sec"><h3>What was approved</h3><div class="bcrd-in"><div class="bcrd-grid">' +
+        rf("BCR Number", rec.id) + rf("Change Type", typeLabel(rec.type)) + rf("Title", rec.title) +
+        rf("Effective Period", rec.effectiveMonth) + rf("Status", "Approved") + rf("Disposition", "Approved") +
+      "</div></div></div>" +
+      '<div class="bcrd-sec"><h3>Approval Chain</h3><div class="bcrd-in">' +
+        '<table class="bcrd-tbl"><thead><tr><th>Role</th><th>Name</th><th>Decision</th></tr></thead><tbody>' + apprRows + "</tbody></table>" +
+      "</div></div>" +
+      '<p class="bw-note">This request now appears in the Baseline Change list with status <b>Approved</b>. Reopen the row any time to view its full detail.</p>' +
+      "</div>";
+  }
+
+  function wizardHtml(id) {
+    return '<div class="bw" id="bcrWizard">' +
+      '<ol class="bw-steps">' +
+        '<li class="bw-step" data-step="1"><span class="bw-num">1</span><span class="bw-lbl">Create the Change</span></li>' +
+        '<li class="bw-step" data-step="2"><span class="bw-num">2</span><span class="bw-lbl">Send for Approval</span></li>' +
+        '<li class="bw-step" data-step="3"><span class="bw-num">3</span><span class="bw-lbl">Approval Complete</span></li>' +
+      "</ol>" +
+      '<div class="bw-panel" data-panel="1">' + formHtml(id) + "</div>" +
+      '<div class="bw-panel" data-panel="2" hidden></div>' +
+      '<div class="bw-panel" data-panel="3" hidden></div>' +
+      "</div>";
+  }
+
+  // ---------- Wizard navigation ----------
+  function paintSteps(n) {
+    var w = document.getElementById("bcrWizard");
+    if (!w) { return; }
+    Array.prototype.forEach.call(w.querySelectorAll(".bw-panel"), function (p) {
+      p.hidden = parseInt(p.getAttribute("data-panel"), 10) !== n;
+    });
+    Array.prototype.forEach.call(w.querySelectorAll(".bw-step"), function (s) {
+      var sn = parseInt(s.getAttribute("data-step"), 10);
+      s.classList.toggle("is-active", sn === n);
+      s.classList.toggle("is-done", sn < n);
+    });
+  }
+
+  function setStep(n) {
+    _idx = n;
+    paintSteps(n);
+    _backBtn.setVisible(n === 2);
+    _cancelBtn.setVisible(n < 3);
+    if (n === 1) { _nextBtn.setText("Next: Send for Approval").setType("Emphasized").setEnabled(true); }
+    else if (n === 2) { _nextBtn.setText("Send for Approval").setType("Emphasized").setEnabled(true); }
+    else { _nextBtn.setText("Close").setType("Emphasized").setEnabled(true); }
+    if (_sc) { try { _sc.scrollTo(0, 0, 200); } catch (e) { /* no-op */ } }
+  }
+
+  function goBack() { if (_idx === 2) { setStep(1); } }
+
+  function goNext() {
+    if (_idx === 1) {
+      var desc = (val("be_desc") || val("be_driver") || "").trim();
+      if (!desc) { MessageToast.show("Add a description of the change before continuing."); return; }
+      _record = collect(_dialog.data("bcrId"));
+      if (!_record.title) { _record.title = "Untitled change request"; }
+      var p2 = document.querySelector('#bcrWizard .bw-panel[data-panel="2"]');
+      if (p2) { p2.innerHTML = reviewHtml(_record); }
+      setStep(2);
+    } else if (_idx === 2) {
+      if (_record) { _record.approverNote = val("be_apprNote"); }
+      submitForApproval();
+    } else {
+      _dialog.close();
+    }
+  }
+
+  // "Send for Approval": create the summary row (so it shows in the list), register
+  // the full detail, then advance to the completion step. The 3-step flow culminates
+  // in approval, so the stored record is Approved.
+  function submitForApproval() {
+    var rec = _record;
+    if (!rec) { return; }
+    _nextBtn.setEnabled(false).setText("Sending…");
+    rec.status = "Approved";
+    rec.disposition = "Approved";
+    (rec.approvals || []).forEach(function (a) { if (!a.decision || a.decision === "Pending") { a.decision = "Approved"; } });
+
     var model = _host.getModel();
     var lb = model.bindList("/BaselineChanges");   // kept referenced until created() settles
     var ctx = lb.create({
@@ -278,27 +432,29 @@ sap.ui.define([
     ctx.created().then(function () {
       BcrDetail.register(rec);
       model.refresh();
-      MessageToast.show("Change request " + rec.id + " created.");
-      _dialog.close();
+      var p3 = document.querySelector('#bcrWizard .bw-panel[data-panel="3"]');
+      if (p3) { p3.innerHTML = completeHtml(rec); }
+      setStep(3);
+      MessageToast.show("Change request " + rec.id + " approved and logged.");
     }).catch(function (e) {
       _seq -= 1;   // allow the id to be reused on the next attempt
-      MessageToast.show("Could not create the request: " + (e && e.message ? e.message : e));
+      _nextBtn.setEnabled(true).setText("Send for Approval");
+      MessageToast.show("Could not submit the request: " + (e && e.message ? e.message : e));
     });
   }
 
   function ensureDialog(host) {
     if (_dialog) { return _dialog; }
     _html = new HTML();
-    var sc = new ScrollContainer({ height: "100%", width: "100%", horizontal: false, vertical: true, content: [_html] });
+    _sc = new ScrollContainer({ height: "100%", width: "100%", horizontal: false, vertical: true, content: [_html] });
+    _backBtn = new Button({ text: "Back", icon: "sap-icon://nav-back", visible: false, press: goBack });
+    _cancelBtn = new Button({ text: "Cancel", press: function () { _dialog.close(); } });
+    _nextBtn = new Button({ text: "Next: Send for Approval", type: "Emphasized", press: goNext });
     _dialog = new Dialog({
       title: "New Baseline Change Request",
       contentWidth: "1040px", contentHeight: "84%", resizable: true, draggable: true,
-      content: [sc],
-      beginButton: new Button({
-        text: "Save", type: "Emphasized",
-        press: function () { save(_dialog.data("bcrId")); }
-      }),
-      endButton: new Button({ text: "Cancel", press: function () { _dialog.close(); } })
+      content: [_sc],
+      buttons: [_backBtn, _cancelBtn, _nextBtn]
     });
     if (host && typeof host.addDependent === "function") { host.addDependent(_dialog); }
     return _dialog;
@@ -312,9 +468,10 @@ sap.ui.define([
       var dlg = ensureDialog(_host);
       dlg.data("bcrId", id);
       dlg.setTitle("New Baseline Change Request · " + id);
-      _html.setContent(formHtml(id));
+      _record = null;
+      _html.setContent(wizardHtml(id));
       dlg.open();
-      setTimeout(recalc, 0);
+      setTimeout(function () { setStep(1); recalc(); }, 0);
     }
   };
 });
