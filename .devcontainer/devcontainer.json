@@ -1,0 +1,17 @@
+{
+  "name": "Dassian TPM UI5",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:20",
+
+  // Install the UI5 tooling + mock server once, when the Codespace is created.
+  "postCreateCommand": "cd ui5 && npm install --include=dev",
+
+  // Forward the UI5 server port. The server itself is started automatically by
+  // the "Start TPM UI5 server" task in .vscode/tasks.json (runs on folder open).
+  "forwardPorts": [8099],
+  "portsAttributes": {
+    "8099": {
+      "label": "TPM UI5 app",
+      "onAutoForward": "notify"
+    }
+  }
+}

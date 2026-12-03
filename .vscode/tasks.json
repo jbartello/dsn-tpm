@@ -1,0 +1,18 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Starts the UI5 server automatically whenever the Codespace (or VS Code)
+      // opens this folder, so there is nothing to type by hand. The server
+      // serves the SAPUI5 framework and the OData mock backend, and accepts the
+      // Baseline Change create/approve writes.
+      "label": "Start TPM UI5 server",
+      "type": "shell",
+      "command": "cd ui5 && npx ui5 serve --port 8099 --accept-remote-connections",
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "runOptions": { "runOn": "folderOpen" },
+      "problemMatcher": []
+    }
+  ]
+}
