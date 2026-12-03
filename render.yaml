@@ -1,0 +1,22 @@
+# Render Blueprint for the Dassian TPM UI5 app.
+#
+# Renders the SAP Fiori elements / UI5 app by running the UI5 tooling server in
+# the cloud. That server provides the two things static hosting (GitHub Pages)
+# cannot: the SAPUI5 framework under /resources, and the OData V4 mock backend
+# (which also accepts the Baseline Change create/approve writes).
+#
+# One-time setup: in the Render dashboard, New > Blueprint, connect the
+# jbartello/dsn-tpm repo, and Render reads this file.
+services:
+  - type: web
+    name: dsn-tpm-ui5
+    runtime: node
+    plan: free
+    rootDir: ui5
+    # --include=dev installs @ui5/cli and the fe-mockserver middleware, which
+    # live in devDependencies but are needed at runtime for this deployment.
+    buildCommand: npm install --include=dev
+    # $PORT is assigned by Render; --accept-remote-connections binds 0.0.0.0 so
+    # the service is reachable (not just localhost).
+    startCommand: npx ui5 serve --port $PORT --accept-remote-connections
+    autoDeploy: true
