@@ -799,13 +799,6 @@
 
   /* ---- SOW Library ---- */
   .sow-intro { color: var(--text-muted); font-size: 13px; margin: 0 0 16px; max-width: 760px; }
-  .sow-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
-  .sow-link-card { display: flex; align-items: flex-start; gap: 10px; border: 1px solid #cdd8e3; border-radius: 8px;
-    background: #fff; padding: 10px 14px; text-decoration: none; color: var(--text); max-width: 420px; }
-  .sow-link-card:hover { border-color: var(--sap-blue); background: #eef5fe; }
-  .sow-link-card .ico { font-size: 18px; line-height: 1.2; }
-  .sow-link-card .ttl { font-weight: 700; color: var(--sap-blue); font-size: 13px; }
-  .sow-link-card .desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
   .sow-drop { border: 2px dashed #bcccdd; border-radius: 10px; background: #fafcff; padding: 22px 20px;
     text-align: center; color: var(--text-muted); transition: border-color .15s, background .15s; cursor: pointer; }
   .sow-drop.drag { border-color: var(--sap-blue); background: #eef5fe; color: var(--text); }
@@ -952,6 +945,8 @@
         <span class="nav-ico">🛟</span> Access Help <span class="ext">↗</span></a>
       <div class="nav-item" data-mod="sow" onclick="setModule('sow')">
         <span class="nav-ico">📋</span> SOW Library</div>
+      <div class="nav-item" data-mod="resmgmt" onclick="setModule('resmgmt')">
+        <span class="nav-ico">👥</span> PPC Resource Management</div>
       <div class="nav-foot">Prototype · v0.1</div>
     </nav>
 
@@ -1020,6 +1015,7 @@
     analysis:  'Project Analysis',
     artifacts: 'Project Artifacts & Reports',
     sow:       'SOW Library',
+    resmgmt:   'PPC Resource Management',
   };
 
   let currentModule = 'values';
@@ -3973,6 +3969,17 @@
       <iframe class="risk-frame" src="${src}" title="Program Risk Register"></iframe>`;
   }
 
+  function renderResMgmt() {
+    // Embed the PPC Resource Management prototype (standalone page in this repo).
+    const src = 'ppc-resource-management.html';
+    return `
+      <div class="risk-embed-bar">
+        <span class="ch-title">PPC Resource Management</span>
+        <a class="btn" href="${src}" target="_blank">Open full screen ↗</a>
+      </div>
+      <iframe class="risk-frame" src="${src}" title="PPC Resource Management"></iframe>`;
+  }
+
   /* ===================== Project Analysis: variance trend + narrative ===================== */
   // R/Y/G status is driven by the Project Setup variance thresholds (the same
   // psData.header.thresh maintained on the Project Header). Per EVM standards an
@@ -6112,13 +6119,6 @@
       + 'pulls out every SOW paragraph number and the work scope that goes with it. Supports PDF and text files '
       + '(FAA, NASA, Navy, DoD and similar numbering styles).</p>';
 
-    // related tools
-    h += '<div class="sow-links">'
-      + '<a class="sow-link-card" href="ppc-resource-management.html" target="_blank">'
-      + '<span class="ico">👥</span><span><span class="ttl">PPC Resource Management ↗</span>'
-      + '<span class="desc" style="display:block">Prototype: demand planning on the cost WBS, staffing of generic roles, '
-      + 'approvals, staff capacity, version compare and disciplines.</span></span></a>'
-      + '</div>';
 
     // uploader
     h += '<div class="sow-drop" id="sowDrop" onclick="document.getElementById(\'sowFile\').click()">'
@@ -6210,6 +6210,7 @@
       case 'analysis': c.innerHTML = renderAnalysis(p); break;
       case 'artifacts': c.innerHTML = renderArtifacts(p); break;
       case 'sow':      c.innerHTML = renderSow();        sowAfterRender(); break;
+      case 'resmgmt':  c.innerHTML = renderResMgmt();    break;
     }
   }
 
