@@ -13,6 +13,19 @@
       "presentation": { "reveal": "always", "panel": "dedicated" },
       "runOptions": { "runOn": "folderOpen" },
       "problemMatcher": []
+    },
+    {
+      // Auto-sync: continuously pulls the latest from GitHub (origin/main) into
+      // this Codespace so the public UI5 link always reflects pushed changes,
+      // including collaborators'. Safe: fast-forward only, skipped if there are
+      // local edits. Refresh the link in the browser to see pulled changes.
+      "label": "Auto-sync with GitHub (main)",
+      "type": "shell",
+      "command": "bash .devcontainer/auto-pull.sh",
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "runOptions": { "runOn": "folderOpen" },
+      "problemMatcher": []
     }
   ]
 }
