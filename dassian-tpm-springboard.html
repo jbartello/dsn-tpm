@@ -796,6 +796,57 @@
   td.ps-th-empty { background: repeating-linear-gradient(45deg, #f7f7f7, #f7f7f7 5px, #f0f0f0 5px, #f0f0f0 10px); }
   input.ps-th-in { width: 86px; text-align: right; font-family: inherit; font-size: 12px; font-variant-numeric: tabular-nums; border: 1px solid #cdd8e3; border-radius: 4px; padding: 4px 6px; color: var(--text); }
   input.ps-th-in:focus { outline: none; border-color: var(--sap-blue); box-shadow: 0 0 0 2px #d6e6f8; }
+
+  /* ---- SOW Library ---- */
+  .sow-intro { color: var(--text-muted); font-size: 13px; margin: 0 0 16px; max-width: 760px; }
+  .sow-drop { border: 2px dashed #bcccdd; border-radius: 10px; background: #fafcff; padding: 22px 20px;
+    text-align: center; color: var(--text-muted); transition: border-color .15s, background .15s; cursor: pointer; }
+  .sow-drop.drag { border-color: var(--sap-blue); background: #eef5fe; color: var(--text); }
+  .sow-drop .big { font-size: 15px; color: var(--text); font-weight: 600; margin-bottom: 4px; }
+  .sow-drop .hint { font-size: 12px; }
+  .sow-drop input[type=file] { display: none; }
+  .sow-pastewrap { margin-top: 10px; }
+  .sow-paste-toggle { font-size: 12px; color: var(--sap-blue); cursor: pointer; user-select: none; }
+  textarea.sow-paste { width: 100%; min-height: 120px; margin-top: 8px; font-family: inherit; font-size: 12px;
+    border: 1px solid #cdd8e3; border-radius: 6px; padding: 8px; color: var(--text); resize: vertical; }
+  .sow-btn { background: var(--sap-blue); color: #fff; border: none; border-radius: 6px; font-weight: 600;
+    font-size: 12px; padding: 7px 14px; cursor: pointer; }
+  .sow-btn:hover { background: var(--sap-blue-dark); }
+  .sow-btn.ghost { background: #fff; color: var(--sap-blue); border: 1px solid #cdd8e3; }
+  .sow-btn.ghost:hover { background: #eef5fe; }
+  .sow-status { font-size: 12px; color: var(--text-muted); margin: 10px 0 0; min-height: 16px; }
+  .sow-status.err { color: #bb0000; }
+  .sow-docs { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 6px; }
+  .sow-doc-tab { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #cdd8e3; background: #fff;
+    border-radius: 16px; padding: 5px 6px 5px 12px; font-size: 12px; cursor: pointer; color: var(--text); }
+  .sow-doc-tab.active { background: var(--sap-blue); color: #fff; border-color: var(--sap-blue); }
+  .sow-doc-tab .cnt { opacity: .7; font-variant-numeric: tabular-nums; }
+  .sow-doc-tab .x { border: none; background: transparent; color: inherit; cursor: pointer; font-size: 13px;
+    line-height: 1; padding: 0 2px; opacity: .6; }
+  .sow-doc-tab .x:hover { opacity: 1; }
+  .sow-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 10px; }
+  input.sow-search { flex: 1; min-width: 200px; max-width: 360px; font-family: inherit; font-size: 13px;
+    border: 1px solid #cdd8e3; border-radius: 6px; padding: 7px 10px; color: var(--text); }
+  input.sow-search:focus { outline: none; border-color: var(--sap-blue); box-shadow: 0 0 0 2px #d6e6f8; }
+  .sow-sort { font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .sow-sort select { font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 6px; padding: 5px 8px; }
+  table.sow-tbl { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff;
+    border: 1px solid var(--panel-border); border-radius: 8px; overflow: hidden; }
+  table.sow-tbl th { background: #eef3f8; text-align: left; font-weight: 700; color: var(--text);
+    padding: 9px 12px; border-bottom: 1px solid #d9e1ea; white-space: nowrap; }
+  table.sow-tbl td { padding: 9px 12px; border-bottom: 1px solid #eef1f4; vertical-align: top; }
+  table.sow-tbl tr:last-child td { border-bottom: none; }
+  table.sow-tbl td.sow-num { font-weight: 700; color: var(--sap-blue); white-space: nowrap;
+    font-variant-numeric: tabular-nums; width: 76px; }
+  table.sow-tbl td.sow-title { font-weight: 600; width: 230px; }
+  table.sow-tbl td.sow-scope { color: #3a4654; line-height: 1.5; }
+  table.sow-tbl tr.lvl1 td.sow-num { padding-left: 12px; }
+  table.sow-tbl tr.lvl2 td.sow-num { padding-left: 24px; }
+  table.sow-tbl tr.lvl3 td.sow-num { padding-left: 36px; }
+  table.sow-tbl tr.sec td { background: #f7f9fc; }
+  .sow-empty { color: var(--text-muted); font-size: 13px; padding: 20px 2px; }
+  .sow-count { font-size: 12px; color: var(--text-muted); }
+  mark.sow-hit { background: #fff2a8; color: inherit; padding: 0 1px; border-radius: 2px; }
 </style>
 </head>
 <body>
@@ -852,6 +903,8 @@
       <!-- Access Help: placeholder link to the configuration data repository (URL to be set later) -->
       <a class="nav-item nav-link" id="accessHelp" href="#" onclick="return false" title="Configuration data repository (link to be configured)">
         <span class="nav-ico">🛟</span> Access Help <span class="ext">↗</span></a>
+      <div class="nav-item" data-mod="sow" onclick="setModule('sow')">
+        <span class="nav-ico">📋</span> SOW Library</div>
       <div class="nav-foot">Prototype · v0.1</div>
     </nav>
 
@@ -919,6 +972,7 @@
     risk:      'Risk Information',
     analysis:  'Project Analysis',
     artifacts: 'Project Artifacts & Reports',
+    sow:       'SOW Library',
   };
 
   let currentModule = 'values';
@@ -5640,6 +5694,339 @@
     closeBcrAppr();
   }
 
+  /* ============================================================
+     SOW Library — load Statement of Work documents, scan them,
+     and extract each SOW paragraph number + its work scope.
+     Handles the common federal numbering styles:
+       FAA   C.1 / C.1.1          (letter-prefixed)
+       NASA  1.0 / 3.2.1 / 3.2.1.1 (numeric, multi-level)
+       Navy  1.0 / 8.2.1          (numeric)
+       DoD   x.y.1                (placeholder paragraphs)
+  ============================================================ */
+  let sowDocs = [];          // [{ name, paras:[{num,title,scope,depth,section}] }]
+  let sowActive = -1;
+  let sowFilter = '';
+  let sowSort = 'doc';       // 'doc' | 'num'
+  let sowPasteOpen = false;
+  let _pdfjsLoading = null;
+
+  // Hierarchical paragraph token only — a bare integer (list item, year) is NOT a heading.
+  const SOW_HEAD = /^\s*((?:[A-Za-z]\.\d+(?:\.\d+)*)|(?:\d+\.\d+(?:\.\d+)*)|(?:[a-z]\.[a-z](?:\.\d+)+))[.)]?\s+(.+)$/;
+  const SOW_DOTLEAD = /\.{3,}/;
+  const SOW_PAGE = /^\s*(page\s+\d+(\s+of\s+\d+)?|\d+)\s*$/i;
+  const SOW_TRAILNUM = /\s+\d{1,3}\s*$/;
+
+  function sowEsc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+  }
+  function sowTitleish(s) {
+    if (s.split(/\s+/).length > 12) return false;
+    if (/[a-z]\.\s+[A-Z]/.test(s)) return false;     // looks like a full sentence
+    return true;
+  }
+  function sowDepth(num) {
+    // depth for indentation: count the dotted segments
+    const m = num.replace(/^[A-Za-z]\./, '').split('.');
+    return Math.max(0, m.length - 1);
+  }
+
+  // Core parser: raw text (pages separated by \f) -> array of paragraphs.
+  function sowParse(text) {
+    const pages = text.split('\f');
+    // 1) detect repeated header/footer lines (appear on many pages) -> noise
+    const linePages = {};
+    pages.forEach(pg => {
+      const seen = new Set();
+      pg.split('\n').forEach(l => { const t = l.trim(); if (t) seen.add(t); });
+      seen.forEach(t => { linePages[t] = (linePages[t] || 0) + 1; });
+    });
+    const thresh = Math.max(3, Math.floor(pages.length * 0.3));
+    const repeated = new Set();
+    Object.keys(linePages).forEach(t => {
+      if (linePages[t] >= thresh && t.length < 90 && !SOW_HEAD.test(t)) repeated.add(t);
+    });
+
+    const lines = text.replace(/\r/g, '').replace(/\f/g, '\n').split('\n');
+    const clean = [];
+    lines.forEach(ln => {
+      const t = ln.trim();
+      if (!t) { clean.push(''); return; }
+      if (repeated.has(t)) return;
+      if (SOW_PAGE.test(t)) return;
+      clean.push(t);
+    });
+
+    const paras = [];
+    let cur = null;
+    clean.forEach(t => {
+      const m = t ? SOW_HEAD.exec(t) : null;
+      if (m && !SOW_DOTLEAD.test(m[2])) {
+        if (cur) paras.push(cur);
+        const num = m[1], rest = m[2].trim();
+        if (sowTitleish(rest)) cur = { num, title: rest, scope: [] };
+        else cur = { num, title: '', scope: [rest] };
+      } else if (cur && t) {
+        cur.scope.push(t);
+      }
+    });
+    if (cur) paras.push(cur);
+
+    paras.forEach(p => {
+      p.scope = p.scope.join(' ').trim();
+      if (p.title && !p.scope && SOW_TRAILNUM.test(p.title)) p._toc = true;      // TOC leaf
+      if (p.title && !p.scope && SOW_TRAILNUM.test(p.title)) p.title = p.title.replace(SOW_TRAILNUM, '').trim();
+      if (!p.title) {
+        const w = p.scope.split(/\s+/);
+        p.title = w.length ? (w.slice(0, 9).join(' ') + (w.length > 9 ? '…' : '')) : '';
+      }
+      p.depth = sowDepth(p.num);
+      p.section = !p.scope;        // a numbered section header with no body of its own
+    });
+
+    // 2) drop TOC leaves
+    let out = paras.filter(p => !p._toc);
+    // 3) de-duplicate by number: drop empty/subset repeats, keep genuinely distinct ones
+    const byNum = {};
+    out.forEach((p, i) => { (byNum[p.num] = byNum[p.num] || []).push(i); });
+    const drop = new Set();
+    Object.values(byNum).forEach(idxs => {
+      if (idxs.length < 2) return;
+      const hasContent = idxs.some(i => out[i].scope);
+      idxs.forEach(i => {
+        const s = out[i].scope;
+        if (!s && hasContent) { drop.add(i); return; }
+        for (const j of idxs) {
+          if (j === i) continue;
+          const t = out[j].scope;
+          if (s && t.length > s.length && t.indexOf(s) >= 0) { drop.add(i); break; }
+        }
+      });
+    });
+    return out.filter((_, i) => !drop.has(i));
+  }
+
+  // Natural sort key for a paragraph number (C.1.1, 3.2.1, x.y.1).
+  function sowNumKey(num) {
+    const letter = (num.match(/^[A-Za-z](?=\.)/) || [''])[0];
+    const parts = num.replace(/^[A-Za-z]\./, '').split('.');
+    return [letter.toUpperCase()].concat(parts.map(x => {
+      const n = parseInt(x, 10); return isNaN(n) ? x : String(n).padStart(6, '0');
+    })).join('|');
+  }
+
+  // ---- PDF text extraction via pdf.js (loaded on demand) ----
+  function sowLoadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (_pdfjsLoading) return _pdfjsLoading;
+    const base = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    _pdfjsLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = base + 'pdf.min.js';
+      s.onload = () => {
+        try {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        } catch (e) { reject(e); }
+      };
+      s.onerror = () => reject(new Error('Could not load the PDF reader (offline?).'));
+      document.head.appendChild(s);
+    });
+    return _pdfjsLoading;
+  }
+  function sowItemsToText(items) {
+    // reconstruct lines from text-item positions (pdf.js gives no newlines)
+    const lines = new Map();
+    items.forEach(it => {
+      if (!it.str) return;
+      const y = Math.round(it.transform[5]);
+      if (!lines.has(y)) lines.set(y, []);
+      lines.get(y).push([it.transform[4], it.str]);
+    });
+    const ys = [...lines.keys()].sort((a, b) => b - a);   // top of page first
+    return ys.map(y => {
+      const row = lines.get(y).sort((a, b) => a[0] - b[0]);
+      let s = '';
+      row.forEach(([, str]) => {
+        if (s && !/\s$/.test(s) && !/^\s/.test(str)) s += ' ';
+        s += str;
+      });
+      return s;
+    }).join('\n');
+  }
+  async function sowPdfText(arrayBuffer) {
+    const pdfjsLib = await sowLoadPdfJs();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      pages.push(sowItemsToText(tc.items));
+    }
+    return pages.join('\f');
+  }
+
+  function sowStatus(msg, isErr) {
+    const el = document.getElementById('sowStatus');
+    if (el) { el.textContent = msg || ''; el.classList.toggle('err', !!isErr); }
+  }
+
+  async function sowIngest(name, getText) {
+    sowStatus('Scanning "' + name + '" …');
+    try {
+      const text = await getText();
+      const paras = sowParse(text);
+      if (!paras.length) { sowStatus('No numbered SOW paragraphs were found in "' + name + '".', true); return; }
+      sowDocs.push({ name, paras });
+      sowActive = sowDocs.length - 1;
+      sowFilter = '';
+      render();
+      sowStatus('Loaded "' + name + '" — ' + paras.length + ' SOW paragraphs extracted.');
+    } catch (e) {
+      sowStatus('Could not scan "' + name + '": ' + (e && e.message ? e.message : e), true);
+    }
+  }
+
+  function sowHandleFiles(fileList) {
+    const files = Array.from(fileList || []);
+    files.forEach(f => {
+      const lower = f.name.toLowerCase();
+      if (lower.endsWith('.pdf')) {
+        sowIngest(f.name, () => f.arrayBuffer().then(buf => sowPdfText(buf)));
+      } else if (lower.endsWith('.txt') || lower.endsWith('.text') || lower.endsWith('.md') || f.type.startsWith('text/')) {
+        sowIngest(f.name, () => f.text());
+      } else {
+        sowStatus('"' + f.name + '" is not a supported type. Use PDF or a text file (or paste the text).', true);
+      }
+    });
+  }
+
+  function sowPasteScan() {
+    const ta = document.getElementById('sowPaste');
+    const txt = ta ? ta.value.trim() : '';
+    if (!txt) { sowStatus('Paste some SOW text first.', true); return; }
+    sowIngest('Pasted text ' + new Date().toLocaleTimeString(), () => Promise.resolve(txt));
+  }
+
+  function sowSelect(i) { sowActive = i; sowFilter = ''; render(); }
+  function sowRemove(i, ev) {
+    if (ev) ev.stopPropagation();
+    sowDocs.splice(i, 1);
+    if (sowActive >= sowDocs.length) sowActive = sowDocs.length - 1;
+    render();
+  }
+  function sowSetFilter(v) {
+    sowFilter = v;
+    const host = document.getElementById('sowTableHost');
+    if (host) host.innerHTML = sowTableHtml(sowDocs[sowActive]);
+  }
+  function sowSetSort(v) { sowSort = v; render(); }
+  function sowTogglePaste() { sowPasteOpen = !sowPasteOpen; render(); }
+
+  function sowExportCsv() {
+    const d = sowDocs[sowActive]; if (!d) return;
+    const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const rows = [['SOW Paragraph', 'Title', 'Work Scope']];
+    sowRowsFor(d).forEach(p => rows.push([p.num, p.title, p.scope]));
+    const csv = rows.map(r => r.map(esc).join(',')).join('\r\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = d.name.replace(/\.[^.]+$/, '') + ' — SOW scope.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function sowRowsFor(d) {
+    let rows = d.paras.slice();
+    if (sowSort === 'num') rows.sort((a, b) => sowNumKey(a.num) < sowNumKey(b.num) ? -1 : sowNumKey(a.num) > sowNumKey(b.num) ? 1 : 0);
+    return rows;
+  }
+
+  function sowHighlight(text, q) {
+    const safe = sowEsc(text);
+    if (!q) return safe;
+    try {
+      const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+      return safe.replace(re, '<mark class="sow-hit">$1</mark>');
+    } catch (e) { return safe; }
+  }
+
+  function sowTableHtml(d) {
+    if (!d) return '';
+    const q = sowFilter.trim().toLowerCase();
+    let rows = sowRowsFor(d);
+    if (q) rows = rows.filter(p =>
+      p.num.toLowerCase().includes(q) || (p.title || '').toLowerCase().includes(q) || (p.scope || '').toLowerCase().includes(q));
+    const countLine = '<div class="sow-count">' + rows.length + ' of ' + d.paras.length + ' paragraphs'
+      + (q ? ' matching “' + sowEsc(sowFilter) + '”' : '') + '</div>';
+    if (!rows.length) return countLine + '<div class="sow-empty">No paragraphs match your search.</div>';
+    const body = rows.map(p => {
+      const lvl = p.depth >= 3 ? 'lvl3' : p.depth === 2 ? 'lvl2' : p.depth === 1 ? 'lvl1' : '';
+      const sec = p.section ? ' sec' : '';
+      const scope = p.scope ? sowHighlight(p.scope, sowFilter) : '<span style="color:#9aa4ad">— section header —</span>';
+      return '<tr class="' + lvl + sec + '">'
+        + '<td class="sow-num">' + sowHighlight(p.num, sowFilter) + '</td>'
+        + '<td class="sow-title">' + sowHighlight(p.title || '', sowFilter) + '</td>'
+        + '<td class="sow-scope">' + scope + '</td></tr>';
+    }).join('');
+    return countLine
+      + '<table class="sow-tbl"><thead><tr><th>SOW&nbsp;¶</th><th>Title</th><th>Work Scope</th></tr></thead>'
+      + '<tbody>' + body + '</tbody></table>';
+  }
+
+  function renderSow() {
+    let h = '<p class="sow-intro">Load one or more Statement of Work documents. The tool scans each file and '
+      + 'pulls out every SOW paragraph number and the work scope that goes with it. Supports PDF and text files '
+      + '(FAA, NASA, Navy, DoD and similar numbering styles).</p>';
+
+    // uploader
+    h += '<div class="sow-drop" id="sowDrop" onclick="document.getElementById(\'sowFile\').click()">'
+      + '<div class="big">📋 Drop a SOW here, or click to choose a file</div>'
+      + '<div class="hint">PDF or .txt — you can add several</div>'
+      + '<input type="file" id="sowFile" accept=".pdf,.txt,.text,.md,text/plain" multiple '
+      + 'onchange="sowHandleFiles(this.files); this.value=\'\'">'
+      + '</div>';
+    h += '<div class="sow-pastewrap">'
+      + '<span class="sow-paste-toggle" onclick="sowTogglePaste()">' + (sowPasteOpen ? '▾' : '▸') + ' …or paste SOW text instead</span>'
+      + (sowPasteOpen
+          ? '<textarea class="sow-paste" id="sowPaste" placeholder="Paste the SOW text here…"></textarea>'
+            + '<div style="margin-top:8px"><button class="sow-btn" onclick="sowPasteScan()">Scan pasted text</button></div>'
+          : '')
+      + '</div>';
+    h += '<p class="sow-status" id="sowStatus"></p>';
+
+    // loaded documents
+    if (sowDocs.length) {
+      h += '<div class="sow-docs">' + sowDocs.map((d, i) =>
+        '<span class="sow-doc-tab' + (i === sowActive ? ' active' : '') + '" onclick="sowSelect(' + i + ')">'
+        + sowEsc(d.name) + ' <span class="cnt">' + d.paras.length + '</span>'
+        + '<button class="x" title="Remove" onclick="sowRemove(' + i + ', event)">×</button></span>').join('') + '</div>';
+
+      const d = sowDocs[sowActive];
+      h += '<div class="sow-toolbar">'
+        + '<input class="sow-search" id="sowSearch" placeholder="Filter paragraphs or scope…" '
+        + 'value="' + sowEsc(sowFilter) + '" oninput="sowSetFilter(this.value)">'
+        + '<span class="sow-sort">Order: <select onchange="sowSetSort(this.value)">'
+        + '<option value="doc"' + (sowSort === 'doc' ? ' selected' : '') + '>Document order</option>'
+        + '<option value="num"' + (sowSort === 'num' ? ' selected' : '') + '>Paragraph number</option>'
+        + '</select></span>'
+        + '<button class="sow-btn ghost" onclick="sowExportCsv()">Export CSV</button>'
+        + '</div>';
+      h += '<div id="sowTableHost">' + sowTableHtml(d) + '</div>';
+    }
+    return h;
+  }
+
+  // wire up drag-and-drop after the module renders
+  function sowAfterRender() {
+    const drop = document.getElementById('sowDrop');
+    if (!drop) return;
+    const stop = e => { e.preventDefault(); e.stopPropagation(); };
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { stop(e); drop.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { stop(e); drop.classList.remove('drag'); }));
+    drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files) sowHandleFiles(e.dataTransfer.files); });
+  }
+
   /* ---------------------------- Router -------------------------- */
   function render() {
     const p = prog();
@@ -5661,6 +6048,7 @@
       case 'risk':     c.innerHTML = renderRisk(p);     break;
       case 'analysis': c.innerHTML = renderAnalysis(p); break;
       case 'artifacts': c.innerHTML = renderArtifacts(p); break;
+      case 'sow':      c.innerHTML = renderSow();        sowAfterRender(); break;
     }
   }
 
