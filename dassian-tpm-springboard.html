@@ -763,8 +763,15 @@
   table.wb-tbl td { padding: 4px 10px; border-bottom: 1px solid #f0f0f0; }
   table.wb-tbl tfoot td { font-weight: 700; border-top: 2px solid #e0e0e0; background: #fafcff; }
   input.wb-name { width: 180px; font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 3px 6px; }
-  input.wb-wt, input.wb-pc { width: 56px; text-align: right; font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 3px 6px; }
-  input.wb-name:focus, input.wb-wt:focus, input.wb-pc:focus { outline: none; border-color: var(--sap-blue); box-shadow: 0 0 0 2px #d6e6f8; }
+  input.wb-wt, input.wb-pc, input.wb-th { width: 56px; text-align: right; font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 3px 6px; }
+  input.wb-th { width: 66px; }
+  input.wb-name:focus, input.wb-wt:focus, input.wb-pc:focus, input.wb-th:focus { outline: none; border-color: var(--sap-blue); box-shadow: 0 0 0 2px #d6e6f8; }
+  .wb-mode { font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+  button.wb-modebtn { font-family: inherit; font-size: 12px; color: var(--text); background: #fff; border: 1px solid #cfe0f2; padding: 3px 10px; cursor: pointer; }
+  button.wb-modebtn:first-of-type { border-radius: 6px 0 0 6px; }
+  button.wb-modebtn:last-of-type { border-radius: 0 6px 6px 0; border-left: none; }
+  button.wb-modebtn.on { background: var(--sap-blue); color: #fff; border-color: var(--sap-blue); }
+  button.wb-modebtn:disabled { opacity: .5; cursor: default; }
   button.wb-add { margin-top: 10px; font-family: inherit; font-size: 12px; color: var(--sap-blue); background: #eef5fd; border: 1px solid #cfe0f2; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
   button.wb-add:hover { background: #e2eefb; }
   button.wb-x { font-family: inherit; font-size: 13px; color: var(--bad); background: none; border: none; cursor: pointer; padding: 2px 6px; }
@@ -2816,6 +2823,9 @@
   function wbEditGuard() { if (evLocked()) { tpmToast('Period is ' + evLockState() + ' — unlock to edit'); return true; } return false; }
   function wbSetName(wp, i, v) { if (wbEditGuard()) return; const r = wbRows(wp)[i]; if (r) r.name = v; }
   function wbSetWeight(wp, i, v) { if (wbEditGuard()) return; const r = wbRows(wp)[i]; if (r) { r.weight = Math.max(0, parseFloat(v) || 0); evRender(); } }
+  // Task-hours entry: store as weight (= hours ÷ BAC hours) so the %C math is unchanged.
+  function wbSetHours(wp, i, v) { if (wbEditGuard()) return; const r = wbRows(wp)[i]; if (r) { const bac = evBacHours(wp), h = Math.max(0, parseFloat(v) || 0); r.weight = bac > 0 ? h / bac * 100 : 0; evRender(); } }
+  function wbSetMode(wp, m) { wbObj(wp).mode = (m === 'hours') ? 'hours' : 'weight'; evRender(); }
   function wbSetPC(wp, i, v) { if (wbEditGuard()) return; const r = wbRows(wp)[i]; if (r) { r.pc = Math.max(0, Math.min(100, parseFloat(v) || 0)); evRender(); } }
   function wbAddRow(wp) { if (wbEditGuard()) return; wbRows(wp).push({ name: 'New task', weight: 0, pc: 0, since: pvState.period }); evRender(); }
   function wbDelRow(wp, i) {
@@ -2827,26 +2837,40 @@
   }
   function wbPanelHtml(wp) {
     const bac = evBacHours(wp), rows = wbRows(wp), locked = evLocked(), dis = locked ? ' disabled' : '';
+    const mode = (wbObj(wp).mode === 'hours') ? 'hours' : 'weight';   // entry mode
     const plabel = PERIOD_MAP[pvState.period] ? PERIOD_MAP[pvState.period].label : pvState.period;
     let totTH = 0, totEH = 0, totW = 0, anyCarried = false;
     const body = rows.map((r, i) => {
       const wt = (+r.weight || 0), pc = (+r.pc || 0), th = wt / 100 * bac, eh = pc / 100 * th;
       const isNew = wbRowNew(r); if (!isNew) anyCarried = true;
       totTH += th; totEH += eh; totW += wt;
+      // In Weight mode the Weight cell is the input and Task Hours is calculated;
+      // in Task Hours mode it's the reverse.
+      const wtCell = mode === 'weight'
+        ? `<input class="wb-wt" type="number" min="0" max="100" step="1" value="${+wt.toFixed(2)}"${dis} onchange="wbSetWeight('${wp}',${i},this.value)">%`
+        : `${wt.toFixed(1)}%`;
+      const thCell = mode === 'hours'
+        ? `<input class="wb-th" type="number" min="0" step="1" value="${+th.toFixed(1)}"${dis} onchange="wbSetHours('${wp}',${i},this.value)">`
+        : `${th.toFixed(0)}`;
       const delCell = locked ? '' : (isNew
         ? `<button class="wb-x" title="Remove task" onclick="wbDelRow('${wp}',${i})">✕</button>`
         : `<span class="wb-lock" title="Carried from a prior period — can’t be removed">🔒</span>`);
       return `<tr>
         <td><input class="wb-name" type="text" value="${_xml(r.name || '')}"${dis} onchange="wbSetName('${wp}',${i},this.value)"></td>
-        <td class="num"><input class="wb-wt" type="number" min="0" max="100" step="1" value="${wt}"${dis} onchange="wbSetWeight('${wp}',${i},this.value)">%</td>
-        <td class="num">${th.toFixed(0)}</td>
+        <td class="num">${wtCell}</td>
+        <td class="num">${thCell}</td>
         <td class="num"><input class="wb-pc" type="number" min="0" max="100" step="1" value="${pc}"${dis} onchange="wbSetPC('${wp}',${i},this.value)">%</td>
         <td class="num">${eh.toFixed(1)}</td>
         <td class="wb-del">${delCell}</td>
       </tr>`;
     }).join('');
-    const tot = wbTotalPC(wp), wOff = Math.abs(totW - 100) > 0.01;
+    const tot = wbTotalPC(wp);
+    const wOff = mode === 'weight' ? Math.abs(totW - 100) > 0.01 : Math.abs(totTH - bac) > 0.5;
     const lockNote = locked ? ` <span class="wb-frozen">● ${evLockState() === 'finalized' ? 'Finalized' : 'Locked'} — frozen</span>` : '';
+    const modeToggle = `<span class="wb-mode">Enter by: <button class="wb-modebtn${mode === 'weight' ? ' on' : ''}"${locked ? ' disabled' : ''} onclick="wbSetMode('${wp}','weight')">Weight %</button><button class="wb-modebtn${mode === 'hours' ? ' on' : ''}"${locked ? ' disabled' : ''} onclick="wbSetMode('${wp}','hours')">Task Hours</button></span>`;
+    const warnMsg = mode === 'weight'
+      ? `⚠ Weights total ${totW.toFixed(0)}% — they should sum to 100% so task hours reconcile to BAC hours.`
+      : `⚠ Task hours total ${totTH.toFixed(0)} — they should equal the BAC hours (${bac.toLocaleString()}).`;
     return `<tr class="wb-row"><td colspan="6">
       <div class="wb-wrap">
         <div class="wb-head">
@@ -2854,13 +2878,14 @@
           <span class="wb-per">Period: <strong>${_xml(plabel)}</strong>${lockNote}</span>
           <span class="wb-bac">BAC Hours (baseline): <strong>${bac.toLocaleString()}</strong></span>
           <span class="wb-tot">Total %C: <strong>${tot.toFixed(1)}%</strong> <span class="wb-sub">(${totEH.toFixed(1)} earned ÷ ${totTH.toFixed(0)} task hrs)</span></span>
+          ${modeToggle}
         </div>
         <table class="wb-tbl">
           <thead><tr><th>Task List</th><th class="num">Weight</th><th class="num">Task Hours</th><th class="num">% Complete</th><th class="num">Earned Hours</th><th></th></tr></thead>
           <tbody>${body}</tbody>
-          <tfoot><tr><td>Total</td><td class="num ${wOff ? 'wb-warn' : ''}">${totW.toFixed(0)}%</td><td class="num">${totTH.toFixed(0)}</td><td class="num">—</td><td class="num">${totEH.toFixed(1)}</td><td></td></tr></tfoot>
+          <tfoot><tr><td>Total</td><td class="num ${(mode === 'weight' && wOff) ? 'wb-warn' : ''}">${totW.toFixed(0)}%</td><td class="num ${(mode === 'hours' && wOff) ? 'wb-warn' : ''}">${totTH.toFixed(0)}</td><td class="num">—</td><td class="num">${totEH.toFixed(1)}</td><td></td></tr></tfoot>
         </table>
-        ${wOff ? `<div class="wb-note wb-warn">⚠ Weights total ${totW.toFixed(0)}% — they should sum to 100% so task hours reconcile to BAC hours.</div>` : ''}
+        ${wOff ? `<div class="wb-note wb-warn">${warnMsg}</div>` : ''}
         ${anyCarried && !locked ? `<div class="wb-note">🔒 Tasks carried from a prior period can’t be removed — add new tasks going forward and update their % complete.</div>` : ''}
         ${locked ? '' : `<button class="wb-add" onclick="wbAddRow('${wp}')">＋ Add task</button>`}
       </div>
