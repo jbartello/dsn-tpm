@@ -752,9 +752,11 @@
   .wb-wrap { margin: 2px 10px 12px 34px; border: 1px solid #cfe0f2; border-radius: 8px; background: #fff; padding: 12px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
   .wb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 10px; }
   .wb-title { font-weight: 700; color: var(--sap-blue); font-size: 13px; }
-  .wb-bac, .wb-tot { font-size: 12px; color: var(--text); }
+  .wb-bac, .wb-tot, .wb-per { font-size: 12px; color: var(--text); }
   .wb-tot strong { color: var(--sap-blue); }
   .wb-sub { color: var(--text-muted); font-weight: 400; }
+  .wb-frozen { color: var(--bad); font-weight: 700; margin-left: 4px; }
+  .wb-lock { color: var(--text-muted); font-size: 12px; }
   table.wb-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
   table.wb-tbl th { text-align: left; font-weight: 700; background: #fafafa; padding: 6px 10px; border-bottom: 1px solid #e6e6e6; }
   table.wb-tbl th.num, table.wb-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -2769,50 +2771,87 @@
     return Math.round(h);
   }
   function wpBacDollars(wp) { let s = 0; schedTasks(wp).forEach(t => s += taskBAC(t)); return s; }
-  function wbGet(wp) {
-    if (!evWb[wp]) evWb[wp] = { on: false, rows: [{ name: 'Task 1', weight: 100, pc: 0 }] };
-    if (!evWb[wp].rows || !evWb[wp].rows.length) evWb[wp].rows = [{ name: 'Task 1', weight: 100, pc: 0 }];
+  // Workbook data is phased by period: evWb[wp] = { on, byPeriod: { [periodId]: rows } }.
+  // Each period keeps its own snapshot; a new (open) period is seeded by carrying
+  // forward the latest prior period's rows (task list + weight + %C), so locked
+  // periods stay frozen and the task list only grows going forward.
+  function wbObj(wp) {
+    if (!evWb[wp]) evWb[wp] = { on: false, byPeriod: {} };
+    if (!evWb[wp].byPeriod) evWb[wp].byPeriod = {};
     return evWb[wp];
   }
+  // Period ids strictly before `pid`, latest first.
+  function wbPeriodsBefore(pid) {
+    const idx = PERIODS.findIndex(p => p.id === pid), out = [];
+    for (let i = idx - 1; i >= 0; i--) out.push(PERIODS[i].id);
+    return out;
+  }
+  // Rows for the current data-date period; created by carry-forward on first use.
+  function wbRows(wp) {
+    const o = wbObj(wp), pid = pvState.period;
+    if (!o.byPeriod[pid]) {
+      let seed = null;
+      for (const prev of wbPeriodsBefore(pid)) { if (o.byPeriod[prev]) { seed = o.byPeriod[prev]; break; } }
+      o.byPeriod[pid] = seed
+        ? seed.map(r => ({ name: r.name, weight: r.weight, pc: r.pc, since: r.since }))
+        : [{ name: 'Task 1', weight: 100, pc: 0, since: pid }];
+    }
+    return o.byPeriod[pid];
+  }
   function wbOn(wp) { return !!(evWb[wp] && evWb[wp].on) && evIsEST(evMethodOf(wp)); }
+  // A row may be removed only in the period it was added (add-only going forward).
+  function wbRowNew(r) { return !!r && r.since === pvState.period; }
   // WP % complete from the workbook = Σ earned ÷ Σ task hours = Σ(w·pc) ÷ Σ(w).
   function wbTotalPC(wp) {
     let w = 0, e = 0;
-    wbGet(wp).rows.forEach(r => { const wt = (+r.weight || 0); w += wt; e += wt * (+r.pc || 0) / 100; });
+    wbRows(wp).forEach(r => { const wt = (+r.weight || 0); w += wt; e += wt * (+r.pc || 0) / 100; });
     return w ? e / w * 100 : 0;
   }
   function wbToggle(wp, checked) {
     if (evLocked()) { tpmToast('Period is ' + evLockState() + ' — unlock to edit'); evRender(); return; }
-    wbGet(wp).on = !!checked;
+    wbObj(wp).on = !!checked;
     if (checked) evState.expanded[wp] = true;   // reveal the workbook
     evRender();
   }
   function wbEditGuard() { if (evLocked()) { tpmToast('Period is ' + evLockState() + ' — unlock to edit'); return true; } return false; }
-  function wbSetName(wp, i, v) { if (wbEditGuard()) return; const r = wbGet(wp).rows[i]; if (r) r.name = v; }
-  function wbSetWeight(wp, i, v) { if (wbEditGuard()) return; const r = wbGet(wp).rows[i]; if (r) { r.weight = Math.max(0, parseFloat(v) || 0); evRender(); } }
-  function wbSetPC(wp, i, v) { if (wbEditGuard()) return; const r = wbGet(wp).rows[i]; if (r) { r.pc = Math.max(0, Math.min(100, parseFloat(v) || 0)); evRender(); } }
-  function wbAddRow(wp) { if (wbEditGuard()) return; wbGet(wp).rows.push({ name: 'New task', weight: 0, pc: 0 }); evRender(); }
-  function wbDelRow(wp, i) { if (wbEditGuard()) return; const rs = wbGet(wp).rows; if (rs.length > 1) rs.splice(i, 1); evRender(); }
+  function wbSetName(wp, i, v) { if (wbEditGuard()) return; const r = wbRows(wp)[i]; if (r) r.name = v; }
+  function wbSetWeight(wp, i, v) { if (wbEditGuard()) return; const r = wbRows(wp)[i]; if (r) { r.weight = Math.max(0, parseFloat(v) || 0); evRender(); } }
+  function wbSetPC(wp, i, v) { if (wbEditGuard()) return; const r = wbRows(wp)[i]; if (r) { r.pc = Math.max(0, Math.min(100, parseFloat(v) || 0)); evRender(); } }
+  function wbAddRow(wp) { if (wbEditGuard()) return; wbRows(wp).push({ name: 'New task', weight: 0, pc: 0, since: pvState.period }); evRender(); }
+  function wbDelRow(wp, i) {
+    if (wbEditGuard()) return;
+    const rs = wbRows(wp), r = rs[i]; if (!r) return;
+    if (!wbRowNew(r)) { tpmToast('Carried over from a prior period — can’t be removed (add-only).'); return; }
+    if (rs.length <= 1) return;   // keep at least one row
+    rs.splice(i, 1); evRender();
+  }
   function wbPanelHtml(wp) {
-    const bac = evBacHours(wp), wbk = wbGet(wp), locked = evLocked(), dis = locked ? ' disabled' : '';
-    let totTH = 0, totEH = 0, totW = 0;
-    const body = wbk.rows.map((r, i) => {
+    const bac = evBacHours(wp), rows = wbRows(wp), locked = evLocked(), dis = locked ? ' disabled' : '';
+    const plabel = PERIOD_MAP[pvState.period] ? PERIOD_MAP[pvState.period].label : pvState.period;
+    let totTH = 0, totEH = 0, totW = 0, anyCarried = false;
+    const body = rows.map((r, i) => {
       const wt = (+r.weight || 0), pc = (+r.pc || 0), th = wt / 100 * bac, eh = pc / 100 * th;
+      const isNew = wbRowNew(r); if (!isNew) anyCarried = true;
       totTH += th; totEH += eh; totW += wt;
+      const delCell = locked ? '' : (isNew
+        ? `<button class="wb-x" title="Remove task" onclick="wbDelRow('${wp}',${i})">✕</button>`
+        : `<span class="wb-lock" title="Carried from a prior period — can’t be removed">🔒</span>`);
       return `<tr>
         <td><input class="wb-name" type="text" value="${_xml(r.name || '')}"${dis} onchange="wbSetName('${wp}',${i},this.value)"></td>
         <td class="num"><input class="wb-wt" type="number" min="0" max="100" step="1" value="${wt}"${dis} onchange="wbSetWeight('${wp}',${i},this.value)">%</td>
         <td class="num">${th.toFixed(0)}</td>
         <td class="num"><input class="wb-pc" type="number" min="0" max="100" step="1" value="${pc}"${dis} onchange="wbSetPC('${wp}',${i},this.value)">%</td>
         <td class="num">${eh.toFixed(1)}</td>
-        <td class="wb-del">${locked ? '' : `<button class="wb-x" title="Remove task" onclick="wbDelRow('${wp}',${i})">✕</button>`}</td>
+        <td class="wb-del">${delCell}</td>
       </tr>`;
     }).join('');
     const tot = wbTotalPC(wp), wOff = Math.abs(totW - 100) > 0.01;
+    const lockNote = locked ? ` <span class="wb-frozen">● ${evLockState() === 'finalized' ? 'Finalized' : 'Locked'} — frozen</span>` : '';
     return `<tr class="wb-row"><td colspan="6">
       <div class="wb-wrap">
         <div class="wb-head">
           <span class="wb-title">📒 Earned Value Workbook — ${_xml(wp)}</span>
+          <span class="wb-per">Period: <strong>${_xml(plabel)}</strong>${lockNote}</span>
           <span class="wb-bac">BAC Hours (baseline): <strong>${bac.toLocaleString()}</strong></span>
           <span class="wb-tot">Total %C: <strong>${tot.toFixed(1)}%</strong> <span class="wb-sub">(${totEH.toFixed(1)} earned ÷ ${totTH.toFixed(0)} task hrs)</span></span>
         </div>
@@ -2822,6 +2861,7 @@
           <tfoot><tr><td>Total</td><td class="num ${wOff ? 'wb-warn' : ''}">${totW.toFixed(0)}%</td><td class="num">${totTH.toFixed(0)}</td><td class="num">—</td><td class="num">${totEH.toFixed(1)}</td><td></td></tr></tfoot>
         </table>
         ${wOff ? `<div class="wb-note wb-warn">⚠ Weights total ${totW.toFixed(0)}% — they should sum to 100% so task hours reconcile to BAC hours.</div>` : ''}
+        ${anyCarried && !locked ? `<div class="wb-note">🔒 Tasks carried from a prior period can’t be removed — add new tasks going forward and update their % complete.</div>` : ''}
         ${locked ? '' : `<button class="wb-add" onclick="wbAddRow('${wp}')">＋ Add task</button>`}
       </div>
     </td></tr>`;
