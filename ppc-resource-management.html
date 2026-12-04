@@ -1,0 +1,1376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PPC Resource Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #EEF1F4; --surface: #FFFFFF; --sunk: #F5F7F9; --ink: #16212C; --muted: #5A6876; --line: #D4DBE2; --line2: #E6EBF0;
+  --accent: #1D4E89; --accent-ink: #FFFFFF; --ok: #1E7B68; --pend: #A06E00; --draft: #6B7785; --bad: #B83A26; --focus: #2F6FD1;
+  --sel: rgba(47,111,209,.14); --act: #EDF0F3;
+  --font: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --cond: "IBM Plex Sans Condensed", "Arial Narrow", "IBM Plex Sans", system-ui, sans-serif;
+  box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark; --bg: #0F161D; --surface: #18212B; --sunk: #131B23; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3743; --line2: #222D38;
+  --accent: #7FB0EE; --accent-ink: #0F161D; --ok: #4FB79F; --pend: #E3B341; --draft: #9AA6B2; --bad: #F0745E; --focus: #7FB0EE; --sel: rgba(127,176,238,.18); --act: #1D2833; } }
+:root[data-theme="dark"] {
+  color-scheme: dark; --bg: #0F161D; --surface: #18212B; --sunk: #131B23; --ink: #E6ECF1; --muted: #93A1AE; --line: #2A3743; --line2: #222D38;
+  --accent: #7FB0EE; --accent-ink: #0F161D; --ok: #4FB79F; --pend: #E3B341; --draft: #9AA6B2; --bad: #F0745E; --focus: #7FB0EE; --sel: rgba(127,176,238,.18); --act: #1D2833; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font); }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 18px clamp(10px, 2.5vw, 24px) 48px; }
+.top { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: end; justify-content: space-between; }
+.top h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.top .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.topctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.field select, .field input { color: var(--ink); }
+select, input[type="text"], input[type="number"], input[type="search"], textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-height: 32px; }
+.chiprole { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; align-self: center; }
+.tabs { display: flex; gap: 2px; margin: 16px 0 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 9px 13px 7px; cursor: pointer; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.badge { display: inline-block; min-width: 19px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--pend); color: var(--surface); font-size: 11px; text-align: center; font-weight: 600; }
+.view { padding-top: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.spacer { flex: 1; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 5px 12px; cursor: pointer; font-weight: 500; min-height: 32px; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.good { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+.btn.warn { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.btn.small { padding: 2px 9px; min-height: 26px; font-size: 12px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 4px 11px; cursor: pointer; color: var(--muted); font-weight: 500; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font-weight: 500; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.pad { padding: 14px 16px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.summary { color: var(--muted); font-size: 13px; margin: 0; }
+.summary b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0; margin: 12px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.kpi { padding: 10px 14px; border-right: 1px solid var(--line2); }
+.kpi:last-child { border-right: 0; }
+.kpi span { display: block; font-size: 11px; color: var(--muted); }
+.kpi b { display: block; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.notice { border-left: 4px solid var(--pend); background: var(--surface); padding: 8px 12px; border-radius: 4px; margin: 0 0 10px; font-size: 13px; }
+.notice.bad { border-left-color: var(--bad); } .notice.info { border-left-color: var(--accent); }
+.notice p { margin: 2px 0; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.chip.dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.draft { color: var(--draft); } .submitted { color: var(--pend); } .approved { color: var(--ok); } .rejected { color: var(--bad); } .new, .edited { color: var(--accent); }
+.tchip { font: 600 10px var(--cond); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); letter-spacing: .02em; }
+.tchip.CA { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.tchip.WP { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.tchip.PP { color: var(--pend); border-color: color-mix(in srgb, var(--pend) 45%, var(--line)); }
+.gen { font: 500 10px var(--cond); color: var(--pend); border: 1px dashed currentColor; border-radius: 3px; padding: 0 4px; }
+.ev { font: 600 10px var(--cond); color: var(--ok); }
+
+/* planning grid */
+.gridhost { position: relative; }
+.gw { overflow: auto; max-height: 68vh; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); outline: none; }
+.gw:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+table.g { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; min-width: 100%; user-select: none; -webkit-user-select: none; }
+.g th, .g td { border-bottom: 1px solid var(--line2); padding: 0 6px; height: 30px; white-space: nowrap; font-size: 12.5px; }
+.g thead th { position: sticky; top: 0; z-index: 3; background: var(--sunk); font: 500 11.5px var(--cond); color: var(--muted); text-align: right; height: 34px; border-bottom: 1px solid var(--line); }
+.g thead th.act { color: var(--muted); background: var(--act); }
+.g thead th.l { text-align: left; }
+.g .w { position: sticky; left: 0; z-index: 2; background: var(--surface); min-width: 300px; max-width: 360px; text-align: left; border-right: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; }
+.g thead .w { z-index: 4; background: var(--sunk); }
+.g tr.node td { background: var(--sunk); color: var(--muted); }
+.g tr.node td.w { background: var(--sunk); color: var(--ink); }
+.g tr.node.SUM td.w { font-weight: 600; }
+.g td.c { text-align: right; min-width: 58px; cursor: cell; }
+.g td.c.ro { color: var(--muted); }
+.g td.c.a { background-image: linear-gradient(var(--act), var(--act)); color: var(--muted); font-style: italic; }
+.g td.c.sel { box-shadow: inset 0 0 0 999px var(--sel); }
+.g td.c.cur { outline: 2px solid var(--focus); outline-offset: -2px; }
+.g td.c input { width: 100%; border: 0; padding: 0; height: 26px; text-align: right; background: var(--surface); font: inherit; outline: none; }
+.g td.tot { text-align: right; font-weight: 600; }
+.g td.md, .g td.lk, .g td.st { text-align: left; }
+.g td.md select { min-height: 24px; padding: 0 4px; font-size: 12px; }
+.g .tog { background: none; border: 0; cursor: pointer; color: var(--muted); width: 18px; padding: 0; }
+.g tr.line.focus td.w { box-shadow: inset 3px 0 0 var(--accent); }
+.l-ok { background-color: color-mix(in srgb, var(--ok) 14%, var(--surface)) !important; }
+.l-warn { background-color: color-mix(in srgb, var(--pend) 26%, var(--surface)) !important; }
+.l-over { background-color: color-mix(in srgb, var(--bad) 26%, var(--surface)) !important; }
+.lockbtn { background: none; border: 0; cursor: pointer; color: var(--muted); padding: 0 2px; font-size: 13px; }
+.lockbtn[aria-pressed="true"] { color: var(--pend); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin: 8px 2px 0; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; border: 1px solid var(--line); }
+.hint { font-size: 12px; color: var(--ok); }
+
+/* tables */
+.tw { overflow-x: auto; }
+table.list { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.list th { text-align: left; font-weight: 500; color: var(--muted); font-size: 11.5px; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
+.list td { padding: 7px 10px; border-bottom: 1px solid var(--line2); white-space: nowrap; }
+.list .num { text-align: right; }
+.list tr.pick { cursor: pointer; } .list tr.pick:hover { background: var(--sunk); }
+.list tr[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.list td .sub { display: block; font-size: 11.5px; color: var(--muted); }
+.pos { color: var(--bad); } .neg { color: var(--ok); }
+.spark { display: inline-flex; gap: 1px; align-items: end; height: 18px; vertical-align: middle; }
+.spark i { width: 4px; background: var(--muted); opacity: .45; border-radius: 1px; } .spark i.o { background: var(--bad); opacity: 1; }
+.dbar { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; }
+.two { display: grid; grid-template-columns: minmax(300px, 430px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font: 500 11px var(--cond); fill: var(--muted); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.14); border-radius: 6px; padding: 6px 9px; font-size: 12px; white-space: nowrap; z-index: 6; }
+
+.queue { display: grid; gap: 10px; }
+.strip { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; margin: 10px 0 3px; }
+.strip div { height: 28px; border-radius: 3px; font: 500 10.5px/28px var(--cond); text-align: center; background: var(--sunk); overflow: hidden; }
+.strip-l { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; font: 500 10px var(--cond); color: var(--muted); text-align: center; }
+
+/* disciplines tree */
+.tree td { height: 34px; }
+.tree .ind1 { padding-left: 28px; } .tree .ind2 { padding-left: 50px; }
+.tree input[type="text"] { min-height: 26px; padding: 2px 6px; width: 110px; }
+.tree select { min-height: 26px; padding: 0 4px; max-width: 280px; }
+
+/* modal */
+.modal { position: fixed; inset: 0; background: rgba(10,16,22,.45); display: flex; align-items: flex-start; justify-content: center; padding: calc(40px + env(safe-area-inset-top, 0px)) 12px 20px; z-index: 30; overflow: auto; }
+.dlg { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; width: min(860px, 100%); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.dlg header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.dlg header h2 { margin: 0; font-size: 17px; font-weight: 600; flex: 1; }
+.dlg .body { padding: 14px 18px; max-height: 62vh; overflow: auto; }
+.dlg footer { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); }
+.formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; }
+#toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 6px; font-size: 13px; z-index: 40; max-width: calc(100% - 24px); }
+.foot { color: var(--muted); font-size: 12px; margin-top: 26px; max-width: 80ch; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Resource management</h1>
+      <p class="sub">Demand planning on the cost WBS, staffing, approvals and disciplines. Sample data.</p>
+    </div>
+    <div class="topctl">
+      <label class="field">Project<select id="project"></select></label>
+      <label class="field">Acting as<select id="persona"></select></label>
+      <span class="chiprole" id="roleChip"></span>
+    </div>
+  </header>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-tab="overview">Overview</button>
+    <button class="tab" role="tab" data-tab="plan">Demand planning</button>
+    <button class="tab" role="tab" data-tab="assign">Assignments<span class="badge" id="bAssign" hidden></span></button>
+    <button class="tab" role="tab" data-tab="approve">Approvals<span class="badge" id="bApprove" hidden></span></button>
+    <button class="tab" role="tab" data-tab="capacity">Staff capacity</button>
+    <button class="tab" role="tab" data-tab="compare">Compare versions</button>
+    <button class="tab" role="tab" data-tab="disc">Disciplines</button>
+  </nav>
+  <p class="notice info" id="loadNote" style="margin-top:12px" hidden></p>
+  <p class="notice bad" id="roNote" style="margin-top:12px" hidden>You can view this plan but not change it. Ask the owner for Contributor access to enter hours, assign or approve.</p>
+
+  <section class="view" id="v-overview" hidden></section>
+
+  <section class="view" id="v-plan" hidden>
+    <div class="row">
+      <label class="field">Plan version<select id="pVersion"></select></label>
+      <span class="summary" id="pVerInfo" style="align-self:end;padding-bottom:6px"></span>
+      <span class="spacer"></span>
+      <button class="btn" id="bAI">AI loader</button>
+      <button class="btn" id="bActuals">Sync actuals</button>
+      <button class="btn" id="bSched">Sync from schedule</button>
+      <button class="btn primary" id="bAdd">Add resource</button>
+      <button class="btn" id="bExport">Export CSV</button>
+    </div>
+    <div class="kpis" id="pKpis"></div>
+    <div class="row" style="margin-bottom:8px">
+      <div class="seg" role="group" aria-label="View"><button data-sub="grid" aria-pressed="true">Planning grid</button><button data-sub="summary" aria-pressed="false">Summary</button></div>
+      <div class="seg" role="group" aria-label="Units" id="unitSeg"><button data-unit="h" aria-pressed="true">Hours</button><button data-unit="base" aria-pressed="false">Base $</button><button data-unit="total" aria-pressed="false">Total $</button></div>
+      <button class="btn small" id="bUndo" title="Undo (Ctrl+Z)">Undo</button><button class="btn small" id="bRedo" title="Redo (Ctrl+Y)">Redo</button>
+      <span class="hint" id="gridHint">Editable: type or Enter to edit, drag or Shift+arrows to select, Ctrl+C / Ctrl+V to copy and paste, Delete to clear.</span>
+      <span class="spacer"></span>
+      <button class="btn" id="bSave" disabled>Save changes</button>
+      <button class="btn primary" id="bSubmit" disabled>Submit for approval</button>
+    </div>
+    <div id="pNotices"></div>
+    <div id="pGridView">
+      <div class="gridhost"><div class="gw" id="gw" tabindex="0" aria-label="Planning grid"><table class="g" id="grid"></table></div></div>
+      <div class="legend"><span>Named-resource cells are shaded by that person’s load across all projects that month:</span><span><i class="l-ok"></i>80–100%</span><span><i class="l-warn"></i>101–115%</span><span><i class="l-over"></i>over 115%</span><span><i style="background:var(--act)"></i>actuals from S4 (read-only)</span></div>
+      <div class="panel pad" style="margin-top:12px" id="pPerson"></div>
+    </div>
+    <div id="pSummaryView" hidden></div>
+  </section>
+
+  <section class="view" id="v-assign" hidden></section>
+  <section class="view" id="v-approve" hidden></section>
+  <section class="view" id="v-capacity" hidden></section>
+  <section class="view" id="v-compare" hidden></section>
+  <section class="view" id="v-disc" hidden></section>
+
+  <p class="foot">All people, projects, rates and hours are sample data for a demo, not read from SAP; “Sync actuals”, “Sync from schedule” and the S4 activity types use sample stand-ins. “Acting as” lets you try each role. In a live build, roles come from the CAM on each control account, team ownership and the HR reporting line, and every action is still recorded against your own sign-in. This copy keeps your changes in this browser only; the AI loader needs Claude and is unavailable here. <a href="#" onclick="rmResetSample(); return false;">Reset sample data</a> · <a href="dassian-tpm-springboard.html">Back to TPM springboard</a></p>
+</div>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="ppc-resource-management-data.js"></script>
+<script>
+/* Standalone data layer for GitHub Pages: stands in for the claude.ai artifact runtime.
+   Plan data starts from RM_SEED and changes are kept in this browser (localStorage). */
+(function () {
+  "use strict";
+  var KEY = "ppc-rm-proto-v1";
+  var seed = window.RM_SEED || {};
+  var data;
+  try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
+  if (!data) data = JSON.parse(JSON.stringify(seed));
+  var docL = {}, colL = {};
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+  function snap(id, d) { return { id: id, exists: d !== undefined, data: function () { return d === undefined ? undefined : JSON.parse(JSON.stringify(d)); }, metadata: { fromCache: false } }; }
+  function split(path) { var i = path.indexOf("/"); return [path.slice(0, i), path.slice(i + 1)]; }
+  function emit(col, id) {
+    var c = data[col] || {};
+    (docL[col + "/" + id] || []).forEach(function (cb) { cb(snap(id, c[id])); });
+    (colL[col] || []).forEach(function (cb) { cb({ docs: Object.keys(c).map(function (k) { return snap(k, c[k]); }) }); });
+  }
+  var db = {
+    doc: function (path) {
+      var p = split(path), col = p[0], id = p[1];
+      return {
+        onSnapshot: function (cb) { (docL[path] = docL[path] || []).push(cb); setTimeout(function () { cb(snap(id, (data[col] || {})[id])); }, 0); return function () {}; },
+        set: function (d) { (data[col] = data[col] || {})[id] = JSON.parse(JSON.stringify(d)); save(); setTimeout(function () { emit(col, id); }, 0); return Promise.resolve(); },
+        update: function (d) { var c = (data[col] = data[col] || {}); c[id] = Object.assign({}, c[id] || {}, JSON.parse(JSON.stringify(d))); save(); setTimeout(function () { emit(col, id); }, 0); return Promise.resolve(); },
+        delete: function () { if (data[col]) delete data[col][id]; save(); setTimeout(function () { emit(col, id); }, 0); return Promise.resolve(); }
+      };
+    },
+    collection: function (col) {
+      return { onSnapshot: function (cb) { (colL[col] = colL[col] || []).push(cb); setTimeout(function () { var c = data[col] || {}; cb({ docs: Object.keys(c).map(function (k) { return snap(k, c[k]); }) }); }, 0); return function () {}; } };
+    }
+  };
+  var downloads = {
+    save: function (o) {
+      var blob = new Blob([o.data], { type: "text/csv;charset=utf-8" });
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = o.filename || "export.csv";
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      return Promise.resolve({ status: "saved" });
+    }
+  };
+  window.claude = { use: function (name) { return Promise.resolve(name === "db" ? db : name === "downloads" ? downloads : null); } };
+  window.rmResetSample = function () {
+    if (!confirm("Reset the prototype to its original sample data? Changes you made in this browser will be lost.")) return;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    location.reload();
+  };
+})();
+</script>
+<script>
+(() => {
+"use strict";
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const h = (tag, attrs, ...kids) => {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k === "style") e.setAttribute("style", v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+};
+const fill = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((c) => c != null && c !== false).map((c) => (c.nodeType ? c : document.createTextNode(String(c)))));
+const NS = "http://www.w3.org/2000/svg";
+const sv = (tag, attrs) => { const e = document.createElementNS(NS, tag); if (attrs) for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); return e; };
+const sum = (a) => a.reduce((x, y) => x + (Number(y) || 0), 0);
+const fmtH = (n) => (Math.abs(n) < 0.05 ? "" : Math.abs(n - Math.round(n)) < 0.05 ? Math.round(n).toLocaleString("en-US") : n.toLocaleString("en-US", { maximumFractionDigits: 1 }));
+const fmtN = (n) => Math.round(n).toLocaleString("en-US");
+const fmt$ = (n) => { const a = Math.abs(n); const s = n < 0 ? "−" : ""; return a >= 1e6 ? `${s}$${(a / 1e6).toFixed(1)}M` : a >= 1e3 ? `${s}$${(a / 1e3).toFixed(a >= 1e5 ? 0 : 1)}K` : a < 0.5 ? "" : `${s}$${Math.round(a)}`; };
+const fmt$full = (n) => "$" + Math.round(n).toLocaleString("en-US");
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mlab = (ym) => { const [y, m] = ym.split("-").map(Number); return MON[m - 1] + " " + String(y).slice(2); };
+const mlong = (ym) => { const [y, m] = ym.split("-").map(Number); return MON[m - 1] + " " + y; };
+let toastT; const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3600); };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const STATUS = { draft: "Draft", submitted: "Submitted", approved: "Approved", rejected: "Rejected", new: "New", edited: "Edited" };
+const ROLE = { cam: "Control account manager", manager: "Resource manager", admin: "Planning administrator" };
+const PCOL = ["#3E7CB1", "#7A5BA6", "#2F8F83", "#C27C2C", "#9C4F6B", "#5B7F2B"];
+
+// ---------- state ----------
+const S = {
+  db: null, user: null, uid: null, readOnly: false, sample: null, downloads: null,
+  M: null, CAT: null, V: new Map(), L: new Map(), PD: new Map(),
+  edits: new Map(), created: new Set(), undo: [], redo: [],
+  persona: null, project: null, ver: {}, tab: "overview", sub: "grid", unit: "h", collapsed: new Set(),
+  sel: null, editing: null, focusLine: null, busy: false, rows: [],
+  ui: {},
+};
+const I = {}; // indexes
+function index() {
+  const M = S.M;
+  I.people = new Map(M.people.map((p) => [p.id, p]));
+  I.lc = new Map(M.labor_cats.map((x) => [x.id, x]));
+  I.wbs = new Map(M.wbs.map((w) => [w.id, w]));
+  I.kids = new Map(); for (const w of M.wbs) if (w.parent) { if (!I.kids.has(w.parent)) I.kids.set(w.parent, []); I.kids.get(w.parent).push(w.id); }
+  I.proj = new Map(M.projects.map((p) => [p.id, p]));
+  I.persona = new Map(M.personas.map((p) => [p.id, p]));
+  I.team = new Map(M.teams.map((t) => [t.id, t]));
+  I.ceg = new Map(M.cegs.map((c) => [c.id, c]));
+  I.cap = M.workdays.map((d) => d * 8);
+}
+function indexCatalog() {
+  I.disc = new Map(); I.catTeam = new Map();
+  for (const t of S.CAT.types) for (const c of t.categories) for (const d of c.disciplines) I.disc.set(d.code, { ...d, category: c.name, type: t.name, group: c.activity_group });
+  for (const tm of S.M.teams) for (const c of tm.categories) I.catTeam.set(c, tm.id);
+}
+const persona = () => I.persona.get(S.persona);
+const months = () => S.M.months;
+const NM = () => S.M.months.length;
+const capOf = (pid, i) => { const p = I.people.get(pid); return p ? I.cap[i] * p.fte : 0; };
+const eff = (id) => { const b = S.L.get(id); const e = S.edits.get(id); return b && e ? { ...b, ...e } : b; };
+const allLines = () => { const out = []; for (const id of S.L.keys()) out.push({ id, ...eff(id) }); return out; };
+const lcOf = (L) => I.lc.get(L.lc) || { name: L.lc, rate: 0, ext: 0, disc: "" };
+const discOf = (L) => I.disc.get(lcOf(L).disc) || { name: lcOf(L).disc, code: lcOf(L).disc, category: "", type: "" };
+const burdenOf = (L) => (I.proj.get(L.project) || {}).burden || 1;
+const camOf = (L) => { let w = I.wbs.get(L.wbs); while (w && !w.cam) w = I.wbs.get(w.parent); return w ? w.cam : null; };
+const teamOfLine = (L) => { if (L.resource_id) return (I.people.get(L.resource_id) || {}).team; if (L.team_id) return L.team_id; return I.catTeam.get(discOf(L).category); };
+const approverOf = (L) => (I.team.get(teamOfLine(L)) || {}).owner;
+const verOf = (L) => S.V.get(L.version);
+const isOpenV = (vid) => !!(S.V.get(vid) || {}).open;
+const actThru = (vid) => { const v = S.V.get(vid); return v ? v.actuals_through : -1; };
+const unfilled = (L) => L.kind === "generic" && !L.resource_id;
+const lineName = (L) => (L.resource_id ? (I.people.get(L.resource_id) || {}).name || L.resource_id : lcOf(L).name);
+const valueIn = (L, i, unit) => { const hrs = Number(L.hours[i]) || 0; if (unit === "h") return hrs; const lc = lcOf(L); if (unit === "base") return hrs * lc.rate; if (unit === "total") return hrs * lc.rate * burdenOf(L); if (unit === "bill") return hrs * lc.ext; return hrs; };
+const lineTotals = (L) => { const hrs = sum(L.hours); const lc = lcOf(L); return { hrs, base: hrs * lc.rate, total: hrs * lc.rate * burdenOf(L), bill: hrs * lc.ext }; };
+const projVersions = (pid) => [...S.V.entries()].filter(([, v]) => v.project === pid).map(([id, v]) => ({ id, ...v })).sort((a, b) => ({ baseline: 0, eac: 1, cr: 2 }[a.kind] - { baseline: 0, eac: 1, cr: 2 }[b.kind]) || a.cycle.localeCompare(b.cycle));
+const curVer = () => S.ver[S.project];
+const cycleOf = (vid) => { const v = S.V.get(vid); return !v ? null : v.kind === "cr" ? latestEacCycle() : v.cycle; };
+const latestEacCycle = () => { let c = ""; for (const v of S.V.values()) if (v.kind === "eac" && v.cycle > c) c = v.cycle; return c; };
+const counts = (st, pending) => st === "approved" || (pending && (st === "submitted" || st === "draft"));
+const projDisc = (pid) => S.PD.get(pid) || { enabled: {}, progressible: {}, project_code: {}, ceg: {} };
+const leafWin = (vid, wbs) => { const v = S.V.get(vid); const d = v && v.wbs_dates && v.wbs_dates[wbs]; const w = I.wbs.get(wbs); return d || (w ? { s: w.s, e: w.e } : { s: 0, e: NM() - 1 }); };
+const isLeaf = (w) => w.type === "WP" || w.type === "PP";
+
+// load per person per month for a cycle (all projects), optional extra version (a CR) and an excluded line
+function loadFor(cycle, pending, extraVid, exceptId) {
+  const m = new Map();
+  for (const L of allLines()) {
+    if (!L.resource_id || L.id === exceptId || !counts(L.status, pending)) continue;
+    const v = S.V.get(L.version); if (!v) continue;
+    if (!(v.cycle === cycle && v.kind !== "cr") && L.version !== extraVid) continue;
+    let a = m.get(L.resource_id); if (!a) m.set(L.resource_id, (a = new Array(NM()).fill(0)));
+    L.hours.forEach((x, i) => (a[i] += Number(x) || 0));
+  }
+  return m;
+}
+const band = (u) => (u > 115 ? "l-over" : u > 100 ? "l-warn" : u >= 80 ? "l-ok" : "");
+
+// ---------- persona / project / tabs ----------
+function renderTop() {
+  const ps = $("persona");
+  fill(ps, [["cam", "Control account managers"], ["manager", "Resource managers"], ["admin", "Administration"]].map(([r, l]) => h("optgroup", { label: l }, S.M.personas.filter((p) => p.role === r).map((p) => h("option", { value: p.id, text: p.name })))));
+  ps.value = S.persona;
+  fill($("project"), S.M.projects.map((p) => h("option", { value: p.id, text: `${p.id} ${p.name}` })));
+  $("project").value = S.project;
+  $("roleChip").textContent = ROLE[persona().role];
+}
+$("persona").addEventListener("change", (e) => {
+  if (dirtyCount() && !confirmLeave()) { e.target.value = S.persona; return; }
+  S.persona = e.target.value; store.set("rm2-persona", S.persona); S.focusLine = null; S.sel = null; S.ui = {}; renderAll();
+});
+$("project").addEventListener("change", (e) => {
+  if (dirtyCount() && !confirmLeave()) { e.target.value = S.project; return; }
+  S.project = e.target.value; store.set("rm2-project", S.project); S.focusLine = null; S.sel = null; S.collapsed.clear(); renderAll();
+});
+function confirmLeave() { toast("Save or undo your grid changes first."); return false; }
+const TABS = ["overview", "plan", "assign", "approve", "capacity", "compare", "disc"];
+function setTab(t, push) {
+  S.tab = t;
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === t ? "true" : "false"));
+  TABS.forEach((v) => ($("v-" + v).hidden = v !== t));
+  if (push && location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
+  renderAll();
+}
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab, true)));
+window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (TABS.includes(t) && t !== S.tab) setTab(t, false); });
+function fillSelect(sel, opts, value) {
+  const cur = value ?? sel.value;
+  sel.replaceChildren(...opts.map(([v, t]) => h("option", { value: v, text: t })));
+  if (opts.some(([v]) => v === cur)) sel.value = cur; else if (opts.length) sel.value = opts[0][0];
+  return sel.value;
+}
+function verLabel(v) { return v.label + (v.kind === "baseline" ? " (locked)" : v.open ? "" : " (closed)"); }
+
+// ---------- writes ----------
+async function hist(L, action, note) { return [...((L && L.history) || [])].concat([{ action, persona: S.persona, uid: S.uid || null, at: new Date().toISOString(), note: note || "" }]).slice(-25); }
+async function guarded(fn, okMsg) {
+  if (S.busy) return; S.busy = true; renderAll();
+  try { const r = await fn(); if (okMsg) toast(typeof okMsg === "function" ? okMsg(r) : okMsg); }
+  catch (e) {
+    console.error(e);
+    if (e && (e.code === "invalid_argument" || e.code === "not_granted")) { S.readOnly = true; toast("That wasn’t saved: you don’t have permission to change this plan."); }
+    else if (e && e.code === "quota_exceeded") toast("That wasn’t saved: the plan store is full.");
+    else toast("That wasn’t saved. Check your connection and try again.");
+  } finally { S.busy = false; renderAll(); }
+}
+async function updLine(id, patch) { await S.db.doc("plan/" + id).update(patch); S.L.set(id, { ...S.L.get(id), ...patch }); }
+
+// ---------- modal ----------
+function openModal(title, body, actions, wide) {
+  const m = $("modal");
+  const close = () => { m.hidden = true; m.replaceChildren(); document.removeEventListener("keydown", esc); };
+  const esc = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc);
+  const dlg = h("div", { class: "dlg", role: "dialog", "aria-modal": "true", "aria-label": title, style: wide ? "width:min(1080px,100%)" : null },
+    h("header", {}, h("h2", { text: title }), h("button", { class: "btn small", onclick: close }, "Close")),
+    h("div", { class: "body" }, body), h("footer", {}, actions || []));
+  m.replaceChildren(dlg); m.hidden = false;
+  m.onclick = (e) => { if (e.target === m) close(); };
+  return close;
+}
+// ---------- DEMAND PLANNING ----------
+const isProjCam = (pid) => persona().role === "cam" && S.M.wbs.some((w) => w.project === pid && w.cam === S.persona);
+const canEditLine = (L) => !S.readOnly && isOpenV(L.version) && persona().role === "cam" && camOf(L) === S.persona && L.status !== "submitted";
+const cellEditable = (L, i) => S.unit === "h" && canEditLine(L) && !L.locked && i > actThru(L.version);
+const dirtyCount = () => S.edits.size;
+function patch(id, p) { S.edits.set(id, { ...(S.edits.get(id) || {}), ...p }); }
+function snap() { return { edits: new Map([...S.edits].map(([k, v]) => [k, JSON.parse(JSON.stringify(v))])), created: new Set(S.created), newLines: new Map([...S.created].map((id) => [id, S.L.get(id)])) }; }
+function restore(s) { for (const id of S.created) if (!s.created.has(id)) S.L.delete(id); for (const [id, L] of s.newLines) S.L.set(id, L); S.created = s.created; S.edits = s.edits; }
+function pushUndo() { S.undo.push(snap()); if (S.undo.length > 60) S.undo.shift(); S.redo = []; }
+function doUndo() { if (!S.undo.length) return; S.redo.push(snap()); restore(S.undo.pop()); renderPlan(); }
+function doRedo() { if (!S.redo.length) return; S.undo.push(snap()); restore(S.redo.pop()); renderPlan(); }
+$("bUndo").addEventListener("click", doUndo); $("bRedo").addEventListener("click", doRedo);
+function setHours(changes) {
+  if (!changes.length) return 0; pushUndo();
+  const by = new Map();
+  for (const { id, i, v } of changes) { if (!by.has(id)) by.set(id, eff(id).hours.slice()); by.get(id)[i] = v; }
+  for (const [id, hrs] of by) patch(id, { hours: hrs });
+  return changes.length;
+}
+document.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => { S.sub = b.dataset.sub; renderPlan(); }));
+document.querySelectorAll("[data-unit]").forEach((b) => b.addEventListener("click", () => { S.unit = b.dataset.unit; renderPlan(); }));
+$("pVersion").addEventListener("change", (e) => { S.ver[S.project] = e.target.value; S.sel = null; S.focusLine = null; renderPlan(); });
+
+function versionLines(vid) { return allLines().filter((L) => L.version === vid); }
+function renderPlan() {
+  const pid = S.project;
+  const vers = projVersions(pid);
+  if (!S.ver[pid] || !S.V.has(S.ver[pid])) S.ver[pid] = (vers.find((v) => v.open && v.kind === "eac") || vers[vers.length - 1]).id;
+  const vid = fillSelect($("pVersion"), vers.map((v) => [v.id, verLabel(v)]), S.ver[pid]);
+  S.ver[pid] = vid;
+  const v = S.V.get(vid); const open = v.open; const at = v.actuals_through;
+  fill($("pVerInfo"), v.kind === "baseline" ? "Locked baseline, seeded from the proposal resource plan at award." : v.kind === "cr" ? `Change request plan, snapshot ${v.snapshot}.` : `${open ? "Open forecast" : "Closed forecast"}, snapshot ${v.snapshot}. Actuals through `, v.kind !== "baseline" && v.kind !== "cr" ? h("b", { text: at >= 0 ? mlong(months()[at]) : "none" }) : null, v.kind === "eac" ? "." : null);
+  const lines = versionLines(vid);
+  // KPIs
+  const t = lines.reduce((a, L) => { const x = lineTotals(L); a.h += x.hrs; a.b += x.base; a.t += x.total; a.bill += x.bill; return a; }, { h: 0, b: 0, t: 0, bill: 0 });
+  const named = new Set(lines.filter((L) => L.resource_id).map((L) => L.resource_id)).size;
+  const generic = lines.filter(unfilled).length;
+  const nodes = S.M.wbs.filter((w) => w.project === pid).length;
+  const margin = t.bill ? ((t.bill - t.t) / t.bill) * 100 : 0;
+  fill($("pKpis"), [["Total hours", fmtN(t.h)], ["Base cost", fmt$(t.b)], ["Burdened cost", fmt$(t.t)], ["Billings", fmt$(t.bill)], ["Margin", margin.toFixed(1) + "%"], ["Resources", `${named} named / ${generic} generic`], ["WBS nodes", nodes], ["Resource lines", lines.length]].map(([k, val]) => h("div", { class: "kpi" }, h("span", { text: k }), h("b", { text: val }))));
+  // toolbar state
+  const camHere = isProjCam(pid) && open && !S.readOnly;
+  ["bAI", "bAdd"].forEach((id) => ($(id).disabled = !camHere || S.busy));
+  $("bActuals").disabled = !camHere || v.kind !== "eac" || S.busy;
+  $("bSched").disabled = !camHere || v.kind === "baseline" || S.busy;
+  $("bSave").disabled = !dirtyCount() || S.busy; $("bSave").textContent = dirtyCount() ? `Save changes (${dirtyCount()})` : "Save changes";
+  const mine = lines.filter((L) => L.status === "draft" && camOf(L) === S.persona && !S.edits.has(L.id));
+  $("bSubmit").disabled = !mine.length || !!dirtyCount() || S.busy || !open; $("bSubmit").textContent = mine.length ? `Submit ${mine.length} for approval` : "Submit for approval";
+  $("bUndo").disabled = !S.undo.length; $("bRedo").disabled = !S.redo.length;
+  document.querySelectorAll("[data-sub]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.sub === S.sub ? "true" : "false"));
+  document.querySelectorAll("[data-unit]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.unit === S.unit ? "true" : "false"));
+  $("gridHint").textContent = S.unit !== "h" ? "Dollar views are calculated from hours and rates. Switch to Hours to edit." : camHere ? "Editable: type or Enter to edit, drag or Shift+arrows to select, Ctrl+C / Ctrl+V to copy and paste, Delete to clear." : "";
+  // notices
+  const notes = [];
+  if (!open) notes.push(h("p", { class: "notice info", text: v.kind === "baseline" ? "The baseline is locked. Hours can’t change here, but its generic roles can still be staffed from Assignments." : "This forecast is closed. Pick the open EAC to plan." }));
+  else if (!isProjCam(pid)) notes.push(h("p", { class: "notice info", text: persona().role === "cam" ? "You don’t own a control account on this project, so it’s read-only for you." : "Switch “Acting as” to a control account manager to enter hours. Resource managers staff and approve from Assignments and Approvals." }));
+  for (const L of lines.filter((x) => x.status === "rejected" && camOf(x) === S.persona)) {
+    const last = [...(L.history || [])].reverse().find((x) => x.action === "rejected");
+    notes.push(h("div", { class: "notice bad" }, h("p", {}, h("b", { text: `${lineName(L)} on ${L.wbs}: rejected` }), last ? ` by ${(I.persona.get(last.persona) || {}).name || "a resource manager"}.` : "."), last && last.note ? h("p", { text: "“" + last.note + "”" }) : null));
+  }
+  if (S.project === "HGS-27" && v.kind === "eac" && open && at < 3) notes.push(h("p", { class: "notice", text: "October 2026 actuals have posted in S4. Use Sync actuals so this forecast starts from what was charged." }));
+  fill($("pNotices"), notes);
+  $("pGridView").hidden = S.sub !== "grid"; $("pSummaryView").hidden = S.sub !== "summary";
+  if (S.sub === "grid") { renderGrid(lines, v); renderPersonPanel(); } else renderSummary(lines, v);
+}
+
+function ancestors(id) { const out = []; let w = I.wbs.get(id); while (w) { out.push(w.id); w = I.wbs.get(w.parent); } return out; }
+function renderGrid(lines, v) {
+  const pid = S.project, vid = curVer(), at = v.actuals_through, n = NM(), unit = S.unit;
+  // rollups
+  const roll = new Map();
+  for (const L of lines) for (const a of ancestors(L.wbs)) { let r = roll.get(a); if (!r) roll.set(a, (r = new Array(n).fill(0))); for (let i = 0; i < n; i++) r[i] += valueIn(L, i, unit); }
+  const load = loadFor(cycleOf(vid), true, v.kind === "cr" ? vid : null);
+  const pd = projDisc(pid);
+  const fmtV = unit === "h" ? fmtH : fmt$;
+  const thead = h("thead", {}, h("tr", {}, h("th", { class: "w l" }, "WBS / Resource"), h("th", { class: "l" }, "Mode"), h("th", { class: "l" }, "Lock"), h("th", { class: "l" }, "Status"),
+    months().map((m, i) => h("th", { class: i <= at ? "act" : null, title: i <= at ? "Actuals" : `${S.M.workdays[i]} working days` }, mlab(m) + (i <= at ? " A" : ""))), h("th", {}, "Total")));
+  const tbody = h("tbody");
+  S.rows = []; S.cells = [];
+  const roots = S.M.wbs.filter((w) => w.project === pid && !w.parent);
+  const byLeaf = new Map(); for (const L of lines) { if (!byLeaf.has(L.wbs)) byLeaf.set(L.wbs, []); byLeaf.get(L.wbs).push(L); }
+  const walk = (w, depth) => {
+    const r = roll.get(w.id) || new Array(n).fill(0);
+    const col = S.collapsed.has(w.id);
+    const hasKids = (I.kids.get(w.id) || []).length || (isLeaf(w) && (byLeaf.get(w.id) || []).length);
+    const win = isLeaf(w) ? leafWin(vid, w.id) : null;
+    const camName = w.type === "CA" && w.cam ? (I.persona.get(w.cam) || {}).name : null;
+    tbody.append(h("tr", { class: "node " + w.type },
+      h("td", { class: "w", style: `padding-left:${6 + depth * 16}px`, title: `${w.code} ${w.name}` },
+        hasKids ? h("button", { class: "tog", "aria-label": col ? "Expand" : "Collapse", onclick: () => { col ? S.collapsed.delete(w.id) : S.collapsed.add(w.id); renderPlan(); } }, col ? "▸" : "▾") : h("span", { style: "display:inline-block;width:18px" }),
+        h("span", { class: "tchip " + w.type, text: w.type }), " ", h("span", { class: "muted", text: w.code }), " ", w.name,
+        win ? h("span", { class: "muted small", text: `  ${mlab(months()[win.s])} – ${mlab(months()[Math.min(win.e, n - 1)])}` }) : null,
+        camName ? h("span", { class: "muted small", text: `  CAM ${camName}` }) : null),
+      h("td"), h("td"), h("td", { class: "small muted", text: w.type === "SUM" ? "rollup only" : "" }),
+      r.map((x) => h("td", { class: "c ro", text: fmtV(x) })), h("td", { class: "tot", text: unit === "h" ? fmtN(sum(r)) : fmt$(sum(r)) })));
+    if (col) return;
+    for (const k of I.kids.get(w.id) || []) walk(I.wbs.get(k), depth + 1);
+    if (isLeaf(w)) {
+      const ls = (byLeaf.get(w.id) || []).sort((a, b) => (a.kind === "named" || a.resource_id ? 0 : 1) - (b.kind === "named" || b.resource_id ? 0 : 1) || lineName(a).localeCompare(lineName(b)));
+      for (const L of ls) {
+        const ri = S.rows.length; S.rows.push(L.id); const rowCells = []; S.cells.push(rowCells);
+        const ed = canEditLine(L);
+        const isNew = S.created.has(L.id), edited = S.edits.has(L.id) && !isNew;
+        const d = discOf(L); const per = L.resource_id ? load.get(L.resource_id) : null;
+        const team = L.team_id ? I.team.get(L.team_id) : null;
+        const who = h("td", { class: "w", style: `padding-left:${26 + (depth + 1) * 16}px`, title: `${lineName(L)} · ${lcOf(L).name} · ${d.code}` },
+          L.resource_id ? h("b", { text: lineName(L), style: "font-weight:500" }) : h("span", { text: lcOf(L).name }), " ",
+          h("span", { class: "muted small", text: L.resource_id ? `${lcOf(L).name} · ${pd.project_code[d.code] || d.code}` : pd.project_code[d.code] || d.code }), " ",
+          unfilled(L) ? h("span", { class: "gen", text: team ? "with " + team.name : "generic" }) : null, " ",
+          pd.progressible[d.code] ? h("span", { class: "ev", title: "Progressible for earned value" }, "EV") : null);
+        const md = h("td", { class: "md" });
+        if (ed) { const s = h("select", { "aria-label": "Mode" }, h("option", { value: "manual", text: "Manual" }), h("option", { value: "schedule", text: "Schedule" })); s.value = L.mode; s.addEventListener("change", () => { pushUndo(); patch(L.id, { mode: s.value }); renderPlan(); }); md.append(s); }
+        else md.append(h("span", { class: "small muted", text: L.mode === "schedule" ? "Schedule" : "Manual" }));
+        const lk = h("td", { class: "lk" }, h("button", { class: "lockbtn", "aria-pressed": L.locked ? "true" : "false", "aria-label": L.locked ? "Unlock line" : "Lock line", title: L.locked ? "Locked: hours won’t change from edits or schedule sync" : "Unlocked", disabled: !ed, onclick: () => { pushUndo(); patch(L.id, { locked: !L.locked }); renderPlan(); } }, L.locked ? "🔒" : "🔓"));
+        const st = h("td", { class: "st" }, h("span", { class: "chip dot " + (isNew ? "new" : edited ? "edited" : L.status), text: isNew ? "New" : edited ? "Edited" : STATUS[L.status] }));
+        const tr = h("tr", { class: "line" + (S.focusLine === L.id ? " focus" : ""), "data-id": L.id }, who, md, lk, st);
+        for (let i = 0; i < n; i++) {
+          const val = valueIn(L, i, unit);
+          const td = h("td", { class: "c" + (i <= at ? " a" : "") + (cellEditable(L, i) ? "" : " ro"), "data-r": ri, "data-c": i, text: fmtV(val) });
+          if (per && unit === "h") { const cap = capOf(L.resource_id, i); const u = cap ? (per[i] / cap) * 100 : 0; const b = band(u); if (b && i > at) td.classList.add(b); td.title = `${lineName(L)}: ${fmtN(per[i])} of ${fmtN(cap)} h (${Math.round(u)}%) across all projects in ${mlong(months()[i])}`; }
+          rowCells.push(td); tr.append(td);
+        }
+        tr.append(h("td", { class: "tot", text: unit === "h" ? fmtN(sum(L.hours)) : fmt$(sum(L.hours.map((_, i) => valueIn(L, i, unit)))) }));
+        tbody.append(tr);
+      }
+    }
+  };
+  for (const r of roots) walk(r, 0);
+  const tot = new Array(n).fill(0); for (const L of lines) for (let i = 0; i < n; i++) tot[i] += valueIn(L, i, unit);
+  const tfoot = h("tfoot", {}, h("tr", { class: "node SUM" }, h("td", { class: "w" }, "Version total"), h("td"), h("td"), h("td"), tot.map((x) => h("td", { class: "c ro", text: fmtV(x) })), h("td", { class: "tot", text: unit === "h" ? fmtN(sum(tot)) : fmt$(sum(tot)) })));
+  $("grid").replaceChildren(thead, tbody, tfoot);
+  if (S.sel && (S.sel.fr >= S.rows.length || S.sel.ar >= S.rows.length)) S.sel = null;
+  paintSel();
+}
+function paintSel() {
+  const s = S.sel;
+  S.cells.forEach((row, r) => row.forEach((td, c) => {
+    const inn = s && r >= Math.min(s.ar, s.fr) && r <= Math.max(s.ar, s.fr) && c >= Math.min(s.ac, s.fc) && c <= Math.max(s.ac, s.fc);
+    td.classList.toggle("sel", !!inn && !(s.ar === s.fr && s.ac === s.fc)); td.classList.toggle("cur", !!s && r === s.fr && c === s.fc);
+  }));
+}
+function rangeCells() { const s = S.sel; if (!s) return []; const out = []; for (let r = Math.min(s.ar, s.fr); r <= Math.max(s.ar, s.fr); r++) for (let c = Math.min(s.ac, s.fc); c <= Math.max(s.ac, s.fc); c++) out.push({ r, c }); return out; }
+function focusRow(r) { const id = S.rows[r]; if (id && id !== S.focusLine) { S.focusLine = id; document.querySelectorAll("#grid tr.line").forEach((tr) => tr.classList.toggle("focus", tr.dataset.id === id)); renderPersonPanel(); } }
+function moveSel(dr, dc, extend) {
+  if (!S.rows.length) return;
+  const s = S.sel || { ar: 0, ac: 0, fr: 0, fc: 0 };
+  const fr = Math.max(0, Math.min(S.rows.length - 1, s.fr + dr)), fc = Math.max(0, Math.min(NM() - 1, s.fc + dc));
+  S.sel = extend ? { ...s, fr, fc } : { ar: fr, ac: fc, fr, fc };
+  paintSel(); focusRow(fr); const td = S.cells[fr] && S.cells[fr][fc]; if (td && td.scrollIntoView) td.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+// mouse
+let dragging = false;
+$("grid").addEventListener("mousedown", (e) => {
+  const td = e.target.closest("td.c[data-r]"); if (!td) return;
+  if (S.editing) return;
+  const r = +td.dataset.r, c = +td.dataset.c;
+  S.sel = e.shiftKey && S.sel ? { ...S.sel, fr: r, fc: c } : { ar: r, ac: c, fr: r, fc: c };
+  dragging = true; paintSel(); focusRow(r); $("gw").focus({ preventScroll: true }); e.preventDefault();
+});
+$("grid").addEventListener("mouseover", (e) => { if (!dragging) return; const td = e.target.closest("td.c[data-r]"); if (!td) return; S.sel = { ...S.sel, fr: +td.dataset.r, fc: +td.dataset.c }; paintSel(); });
+document.addEventListener("mouseup", () => (dragging = false));
+$("grid").addEventListener("dblclick", (e) => { const td = e.target.closest("td.c[data-r]"); if (td) startEdit(+td.dataset.r, +td.dataset.c, null); });
+$("grid").addEventListener("click", (e) => { const tr = e.target.closest("tr.line"); if (tr && !e.target.closest("td.c")) { S.focusLine = tr.dataset.id; renderPersonPanel(); document.querySelectorAll("#grid tr.line").forEach((x) => x.classList.toggle("focus", x.dataset.id === S.focusLine)); } });
+// keyboard
+$("gw").addEventListener("keydown", (e) => {
+  if (S.editing || S.sub !== "grid") return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && (e.key === "z" || e.key === "Z")) { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
+  if (mod && (e.key === "y" || e.key === "Y")) { e.preventDefault(); doRedo(); return; }
+  if (mod) return; // copy / paste handled by clipboard events
+  const k = e.key;
+  if (k === "ArrowDown") { e.preventDefault(); moveSel(1, 0, e.shiftKey); }
+  else if (k === "ArrowUp") { e.preventDefault(); moveSel(-1, 0, e.shiftKey); }
+  else if (k === "ArrowRight" || (k === "Tab" && !e.shiftKey && S.sel)) { e.preventDefault(); moveSel(0, 1, e.shiftKey && k !== "Tab"); }
+  else if (k === "ArrowLeft" || (k === "Tab" && e.shiftKey && S.sel)) { e.preventDefault(); moveSel(0, -1, e.shiftKey && k !== "Tab"); }
+  else if ((k === "Enter" || k === "F2") && S.sel) { e.preventDefault(); startEdit(S.sel.fr, S.sel.fc, null); }
+  else if ((k === "Delete" || k === "Backspace") && S.sel) { e.preventDefault(); clearRange(); }
+  else if (/^[0-9.]$/.test(k) && S.sel) { e.preventDefault(); startEdit(S.sel.fr, S.sel.fc, k); }
+  else if (k === "Escape") { S.sel = null; paintSel(); }
+});
+function startEdit(r, c, initial) {
+  const id = S.rows[r]; if (!id) return; const L = { id, ...eff(id) };
+  if (!cellEditable(L, c)) { if (S.unit !== "h") toast("Switch to Hours to edit."); else if (c <= actThru(L.version)) toast("That month holds actuals from S4 and can’t be edited."); else if (L.locked) toast("This line is locked. Unlock it to change hours."); return; }
+  const td = S.cells[r][c]; S.editing = { r, c };
+  const inp = h("input", { type: "text", inputmode: "decimal", "aria-label": `Hours for ${lineName(L)}, ${mlong(months()[c])}` });
+  inp.value = initial != null ? initial : (Number(L.hours[c]) || "") + "";
+  td.replaceChildren(inp); inp.focus(); if (initial == null) inp.select(); else inp.setSelectionRange(inp.value.length, inp.value.length);
+  let done = false;
+  const finish = (save, dr, dc) => {
+    if (done) return; done = true; S.editing = null;
+    if (save) { const raw = inp.value.replace(/,/g, "").trim(); const v = raw === "" ? 0 : Number(raw); if (Number.isFinite(v)) setHours([{ id, i: c, v: Math.max(0, Math.min(744, Math.round(v * 10) / 10)) }]); else toast("Enter a number of hours."); }
+    S.sel = { ar: r, ac: c, fr: r, fc: c }; renderPlan(); $("gw").focus({ preventScroll: true }); if (dr || dc) moveSel(dr, dc, false);
+  };
+  inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); finish(true, 1, 0); } else if (e.key === "Tab") { e.preventDefault(); finish(true, 0, e.shiftKey ? -1 : 1); } else if (e.key === "Escape") { e.preventDefault(); finish(false); } });
+  inp.addEventListener("blur", () => finish(true));
+}
+function clearRange() {
+  const ch = []; let skip = 0;
+  for (const { r, c } of rangeCells()) { const id = S.rows[r]; const L = { id, ...eff(id) }; if (cellEditable(L, c)) { if (Number(L.hours[c])) ch.push({ id, i: c, v: 0 }); } else skip++; }
+  if (setHours(ch)) renderPlan(); if (skip && !ch.length) toast("Those cells can’t be edited.");
+}
+document.addEventListener("copy", (e) => {
+  if (document.activeElement !== $("gw") || !S.sel || S.editing) return;
+  const s = S.sel; const lines = [];
+  for (let r = Math.min(s.ar, s.fr); r <= Math.max(s.ar, s.fr); r++) { const L = eff(S.rows[r]); const row = []; for (let c = Math.min(s.ac, s.fc); c <= Math.max(s.ac, s.fc); c++) row.push(String(Math.round(valueIn(L, c, S.unit) * 100) / 100)); lines.push(row.join("\t")); }
+  e.clipboardData.setData("text/plain", lines.join("\n")); e.preventDefault(); toast(`Copied ${lines.length} × ${Math.abs(s.fc - s.ac) + 1} cells.`);
+});
+document.addEventListener("paste", (e) => {
+  if (document.activeElement !== $("gw") || !S.sel || S.editing) return;
+  e.preventDefault();
+  const text = (e.clipboardData.getData("text/plain") || "").replace(/\r/g, "").replace(/\n$/, "");
+  if (!text) return;
+  const grid = text.split("\n").map((l) => l.split("\t"));
+  const r0 = Math.min(S.sel.ar, S.sel.fr), c0 = Math.min(S.sel.ac, S.sel.fc);
+  // a single value pasted over a range fills the range
+  const single = grid.length === 1 && grid[0].length === 1;
+  const targets = single && rangeCells().length > 1 ? rangeCells().map(({ r, c }) => ({ r, c, raw: grid[0][0] })) : grid.flatMap((row, dr) => row.map((raw, dc) => ({ r: r0 + dr, c: c0 + dc, raw })));
+  const ch = []; let skip = 0, bad = 0;
+  for (const { r, c, raw } of targets) {
+    if (r >= S.rows.length || c >= NM()) { skip++; continue; }
+    const id = S.rows[r]; const L = { id, ...eff(id) };
+    const v = raw.trim() === "" ? 0 : Number(raw.replace(/[,$\s]/g, ""));
+    if (!Number.isFinite(v) || v < 0) { bad++; continue; }
+    if (!cellEditable(L, c)) { skip++; continue; }
+    ch.push({ id, i: c, v: Math.min(744, Math.round(v * 10) / 10) });
+  }
+  if (setHours(ch)) { const rr = Math.max(...targets.map((t) => t.r)), cc = Math.max(...targets.map((t) => t.c)); S.sel = { ar: r0, ac: c0, fr: Math.min(rr, S.rows.length - 1), fc: Math.min(cc, NM() - 1) }; renderPlan(); }
+  toast(`Pasted ${ch.length} ${ch.length === 1 ? "cell" : "cells"}` + (skip ? `, skipped ${skip} that can’t be edited` : "") + (bad ? `, ignored ${bad} that weren’t numbers` : "") + ".");
+});
+
+// save / submit
+$("bSave").addEventListener("click", () => guarded(async () => {
+  const ids = [...S.edits.keys()];
+  for (const id of ids) {
+    const base = S.L.get(id); const e = S.edits.get(id); const isNew = S.created.has(id);
+    if (isNew) { const doc = { ...base, ...e, status: "draft", history: await hist(null, "created", base.source === "ai" ? "Added by the AI loader" : "") }; await S.db.doc("plan/" + id).set(doc); S.L.set(id, doc); }
+    else {
+      const planChange = !!(e.hours || e.resource_id !== undefined || e.lc || e.team_id !== undefined);
+      const p = { ...e };
+      if (planChange && ["approved", "rejected"].includes(base.status)) { p.status = "draft"; p.history = await hist(base, "reopened", "Changed after " + base.status); }
+      else if (planChange) p.history = await hist(base, "saved");
+      await updLine(id, p);
+    }
+    S.edits.delete(id); S.created.delete(id);
+  }
+  S.undo = []; S.redo = [];
+  return ids.length;
+}, (n) => `Saved ${n} ${n === 1 ? "line" : "lines"} as draft.`));
+$("bSubmit").addEventListener("click", () => guarded(async () => {
+  const mine = versionLines(curVer()).filter((L) => L.status === "draft" && camOf(L) === S.persona && !S.edits.has(L.id));
+  for (const L of mine) await updLine(L.id, { status: "submitted", history: await hist(S.L.get(L.id), "submitted") });
+  return mine.length;
+}, (n) => `Submitted ${n} ${n === 1 ? "line" : "lines"}. Resource managers will see them in Approvals.`));
+
+// person panel
+function renderPersonPanel() {
+  const host = $("pPerson"); const L = S.focusLine && S.L.has(S.focusLine) ? { id: S.focusLine, ...eff(S.focusLine) } : null;
+  if (!L) { fill(host, h("h3", { style: "margin:0;font-size:15px;font-weight:600", text: "Select a resource line" }), h("p", { class: "summary", text: "Click a line’s name or any of its cells. Named people show their load across every project against capacity; generic roles show what it would take to staff them." })); return; }
+  if (!L.resource_id) {
+    const tot = sum(L.hours); const d = discOf(L);
+    fill(host, h("h3", { style: "margin:0;font-size:15px;font-weight:600", text: `${lcOf(L).name} (generic, ${d.code})` }),
+      h("p", { class: "summary" }, `${fmtN(tot)} h on ${L.wbs} still need a person. `, L.team_id ? `Handed to ${(I.team.get(L.team_id) || {}).name}, waiting for the team to peg someone.` : `Owned by ${(I.team.get(teamOfLine(L)) || {}).name || "a team"} for approval.`),
+      h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn primary", disabled: !canAssign(L), onclick: () => openAssign(L.id) }, "Assign a person or team")));
+    return;
+  }
+  const p = I.people.get(L.resource_id);
+  const box = h("div", { class: "chart", id: "ppChart" });
+  fill(host, h("h3", { style: "margin:0;font-size:15px;font-weight:600", text: `${p.name} (${p.id})` }), h("p", { class: "summary", id: "ppMeta" }), box, h("div", { class: "legend", id: "ppLegend" }));
+  const r = personChart(box, p.id, cycleOf(L.version), true, verOf(L).kind === "cr" ? L.version : null, L.id);
+  const over = r.tops.map((t, i) => t > r.caps[i] + 0.5).filter(Boolean).length;
+  $("ppMeta").textContent = `${lcOf(L).name}, ${(I.team.get(p.team) || {}).name}, ${p.fte < 1 ? Math.round(p.fte * 100) + "% FTE" : "full time"}. Planned on ${r.projs.length} ${r.projs.length === 1 ? "project" : "projects"} in this cycle; ${over ? over + (over === 1 ? " month" : " months") + " over capacity." : "within capacity every month."}`;
+  fill($("ppLegend"), r.projs.map((id) => h("span", {}, h("i", { style: `background:${r.color(id)}` }), id)), h("span", {}, h("i", { style: "background:repeating-linear-gradient(45deg,var(--muted) 0 2px,transparent 2px 5px)" }), "Hatched: draft or waiting"), h("span", {}, h("i", { style: "background:none;border:0;border-top:2px dashed var(--ink);height:0;width:16px" }), "Capacity"));
+}
+function personChart(host, rid, cycle, pending, extraVid, hlId) {
+  host.replaceChildren();
+  const n = NM();
+  const lines = allLines().filter((L) => { const v = S.V.get(L.version); return L.resource_id === rid && v && ((v.cycle === cycle && v.kind !== "cr") || L.version === extraVid) && counts(L.status, pending); });
+  const projs = [...new Set(lines.map((L) => L.project))].sort();
+  const color = (pid) => PCOL[S.M.projects.findIndex((x) => x.id === pid) % PCOL.length];
+  const W = Math.max(300, host.clientWidth || 700), H = 210, ml = 34, mb = 22, mt = 14;
+  const caps = months().map((_, i) => capOf(rid, i));
+  const stacks = months().map((_, i) => { let y0 = 0; return lines.map((L) => { const v = Number(L.hours[i]) || 0; const r = { L, v, y0, y1: y0 + v }; y0 += v; return r; }).filter((r) => r.v > 0); });
+  const tops = stacks.map((st) => (st.length ? st[st.length - 1].y1 : 0));
+  const ymax = Math.max(10, ...tops, ...caps) * 1.12; const y = (v) => mt + (H - mt - mb) * (1 - v / ymax); const bw = (W - ml) / n;
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Monthly planned hours by project against capacity" });
+  const defs = sv("defs"); projs.forEach((pid) => { const pat = sv("pattern", { id: "hx-" + pid + host.id, width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }); pat.append(sv("rect", { width: 5, height: 5, fill: color(pid), "fill-opacity": .28 }), sv("line", { x1: 0, y1: 0, x2: 0, y2: 5, stroke: color(pid), "stroke-width": 2.2 })); defs.append(pat); }); svg.append(defs);
+  const step = ymax > 300 ? 100 : ymax > 120 ? 50 : 20;
+  for (let v = 0; v <= ymax; v += step) { svg.append(sv("line", { x1: ml, x2: W, y1: y(v), y2: y(v), stroke: "var(--line2)" })); const t = sv("text", { x: ml - 5, y: y(v) + 4, "text-anchor": "end" }); t.textContent = v; svg.append(t); }
+  const every = bw < 30 ? 3 : bw < 44 ? 2 : 1;
+  months().forEach((m, i) => { if (i % every) return; const t = sv("text", { x: ml + i * bw + bw / 2, y: H - 6, "text-anchor": "middle" }); t.textContent = mlab(m); svg.append(t); });
+  const tip = h("div", { class: "tip", hidden: true });
+  stacks.forEach((st, i) => st.forEach((r) => {
+    const pend = r.L.status !== "approved" || S.edits.has(r.L.id);
+    const rect = sv("rect", { x: ml + i * bw + bw * .14, width: bw * .72, y: y(r.y1), height: Math.max(0, y(r.y0) - y(r.y1)), fill: pend ? `url(#hx-${r.L.project}${host.id})` : color(r.L.project), stroke: r.L.id === hlId ? "var(--ink)" : "var(--surface)", "stroke-width": r.L.id === hlId ? 1.6 : .6 });
+    rect.addEventListener("pointermove", (ev) => { tip.replaceChildren(h("b", { text: `${r.L.project} ${r.L.wbs}` }), h("br"), `${mlong(months()[i])}: ${fmtH(r.v)} h (${STATUS[S.edits.has(r.L.id) ? "edited" : r.L.status].toLowerCase()})`, h("br"), `Month total ${fmtN(tops[i])} of ${fmtN(caps[i])} h (${caps[i] ? Math.round(tops[i] / caps[i] * 100) : 0}%)`); tip.hidden = false; const b = host.getBoundingClientRect(); let x = ev.clientX - b.left + 12; if (x + tip.offsetWidth > b.width) x = ev.clientX - b.left - tip.offsetWidth - 12; tip.style.left = Math.max(0, x) + "px"; tip.style.top = (ev.clientY - b.top + 12) + "px"; });
+    rect.addEventListener("pointerleave", () => (tip.hidden = true)); svg.append(rect);
+  }));
+  tops.forEach((t, i) => { if (t > caps[i] + 0.5) { const tx = sv("text", { x: ml + i * bw + bw / 2, y: y(t) - 4, "text-anchor": "middle", style: "fill:var(--bad);font-weight:600" }); tx.textContent = Math.round(t / caps[i] * 100) + "%"; svg.append(tx); } });
+  svg.append(sv("path", { d: caps.map((c, i) => `${i ? "L" : "M"}${ml + i * bw + bw / 2},${y(c)}`).join(" "), fill: "none", stroke: "var(--ink)", "stroke-width": 2, "stroke-dasharray": "5 3" }));
+  host.append(svg, tip);
+  return { projs, color, tops, caps, lines };
+}
+
+// summary
+function renderSummary(lines, v) {
+  const host = $("pSummaryView"); const pid = S.project; const n = NM();
+  const agg = new Map(); const zero = () => ({ lines: 0, h: 0, b: 0, t: 0, bill: 0 });
+  for (const L of lines) { const x = lineTotals(L); for (const a of ancestors(L.wbs)) { const r = agg.get(a) || zero(); r.lines++; r.h += x.hrs; r.b += x.base; r.t += x.total; r.bill += x.bill; agg.set(a, r); } }
+  const mg = (r) => (r.bill ? (((r.bill - r.t) / r.bill) * 100).toFixed(1) + "%" : "—");
+  const rows = [];
+  const walk = (w, d) => { const r = agg.get(w.id) || zero(); rows.push(h("tr", {}, h("td", { style: `padding-left:${10 + d * 18}px;${w.type === "SUM" ? "font-weight:600" : ""}` }, h("span", { class: "muted", text: w.code + " " }), w.name), h("td", {}, h("span", { class: "tchip " + w.type, text: w.type })), h("td", { class: "num", text: r.lines || "—" }), h("td", { class: "num", text: r.h ? fmtN(r.h) : "—" }), h("td", { class: "num", text: r.b ? fmt$full(r.b) : "—" }), h("td", { class: "num", text: r.t ? fmt$full(r.t) : "—" }), h("td", { class: "num", text: r.bill ? fmt$full(r.bill) : "—" }), h("td", { class: "num", text: mg(r) }))); for (const k of I.kids.get(w.id) || []) walk(I.wbs.get(k), d + 1); };
+  S.M.wbs.filter((w) => w.project === pid && !w.parent).forEach((w) => walk(w, 0));
+  const per = months().map((m, i) => { const r = zero(); for (const L of lines) { r.h += valueIn(L, i, "h"); r.b += valueIn(L, i, "base"); r.t += valueIn(L, i, "total"); r.bill += valueIn(L, i, "bill"); } return { m, i, ...r }; });
+  fill(host,
+    h("div", { class: "panel tw" }, h("div", { class: "pad", style: "padding-bottom:0" }, h("h3", { style: "margin:0;font-size:15px;font-weight:600", text: "Plan summary by WBS" }), h("p", { class: "summary", text: `Cost WBS rollup for ${v.label}. Resource plans attach to control accounts, work packages and planning packages; summary nodes are rollup only.` })),
+      h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["WBS element", "Type", "Lines", "Hours", "Base cost", "Burdened cost", "Billings", "Margin"].map((t, i) => h("th", { class: i > 1 ? "num" : null, text: t })))), h("tbody", {}, rows))),
+    h("div", { class: "panel tw", style: "margin-top:14px" }, h("div", { class: "pad", style: "padding-bottom:0" }, h("h3", { style: "margin:0;font-size:15px;font-weight:600", text: "Plan summary by period" })),
+      h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["Month", "", "Hours", "Base cost", "Burdened cost", "Billings", "Margin"].map((t, i) => h("th", { class: i > 1 ? "num" : null, text: t })))),
+        h("tbody", {}, per.map((r) => h("tr", {}, h("td", { text: mlong(r.m) }), h("td", {}, r.i <= v.actuals_through ? h("span", { class: "chip", text: "Actuals" }) : h("span", { class: "muted small", text: "Forecast" })), h("td", { class: "num", text: fmtN(r.h) }), h("td", { class: "num", text: fmt$full(r.b) }), h("td", { class: "num", text: fmt$full(r.t) }), h("td", { class: "num", text: fmt$full(r.bill) }), h("td", { class: "num", text: mg(r) })))))));
+}
+// ---------- dialogs: add resource, AI loader, syncs, assign, export ----------
+const canAssign = (L) => !S.readOnly && unfilledOrFilled(L) && ((persona().role === "cam" && camOf(L) === S.persona) || (persona().role === "manager" && approverOf(L) === S.persona));
+const unfilledOrFilled = (L) => L.kind === "generic";
+function newLineId(vid) { return `${vid}__N${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; }
+function forecastRange(vid) { return [actThru(vid) + 1, NM() - 1]; }
+function myLeaves(pid) { return S.M.wbs.filter((w) => w.project === pid && isLeaf(w) && camOf({ wbs: w.id }) === S.persona); }
+function enabledDiscs(pid) { const e = projDisc(pid).enabled; return new Set(Object.keys(e).filter((k) => e[k])); }
+
+$("bAdd").addEventListener("click", () => {
+  const vid = curVer(), pid = S.project; const leaves = myLeaves(pid);
+  if (!leaves.length) return toast("You don’t own a work package on this project.");
+  const en = enabledDiscs(pid);
+  const focusL = S.focusLine && eff(S.focusLine);
+  const wSel = h("select", {}, leaves.map((w) => h("option", { value: w.id, text: `${w.code} ${w.name}` }))); if (focusL && leaves.some((w) => w.id === focusL.wbs)) wSel.value = focusL.wbs;
+  const kind = h("select", {}, h("option", { value: "generic", text: "Generic role (to be staffed)" }), h("option", { value: "named", text: "Named person" }));
+  const pSel = h("select", {}, S.M.people.filter((p) => en.has((I.lc.get(p.lc) || {}).disc)).map((p) => h("option", { value: p.id, text: `${p.name} · ${I.lc.get(p.lc).name}` })));
+  const lSel = h("select", {}, S.M.labor_cats.filter((l) => en.has(l.disc)).map((l) => h("option", { value: l.id, text: `${l.name} · ${l.disc}` })));
+  const fte = h("input", { type: "number", min: "0.05", max: "10", step: "0.05", value: "1" });
+  const [f0, f1] = forecastRange(vid);
+  const mOpts = () => months().map((m, i) => i >= f0 ? h("option", { value: i, text: mlong(m) }) : null);
+  const from = h("select", {}, mOpts()), to = h("select", {}, mOpts());
+  const mode = h("select", {}, h("option", { value: "manual", text: "Manual" }), h("option", { value: "schedule", text: "Schedule (follows the linked activity)" }));
+  const setWin = () => { const w = leafWin(vid, wSel.value); from.value = String(Math.max(f0, w.s)); to.value = String(Math.max(f0, Math.min(w.e, f1))); };
+  setWin(); wSel.addEventListener("change", setWin);
+  const who = h("label", { class: "field" }, "Labor category", lSel);
+  kind.addEventListener("change", () => fill(who, kind.value === "named" ? ["Person", pSel] : ["Labor category", lSel]));
+  const note = h("p", { class: "summary", style: "margin-top:10px", text: `Hours are spread at FTE × standard monthly hours, forecast months only (${mlong(months()[f0])} on). You can adjust them in the grid. Only disciplines enabled for ${pid} are offered.` });
+  const close = openModal("Add resource", [h("div", { class: "formgrid" }, h("label", { class: "field" }, "Work package", wSel), h("label", { class: "field" }, "Resource", kind), who, h("label", { class: "field" }, "FTE", fte), h("label", { class: "field" }, "From", from), h("label", { class: "field" }, "To", to), h("label", { class: "field" }, "Mode", mode)), note],
+    [h("button", { class: "btn", onclick: () => close() }, "Cancel"), h("button", { class: "btn primary", onclick: () => {
+      const f = Number(fte.value); if (!(f > 0)) return toast("Enter an FTE above zero.");
+      const a = +from.value, b = +to.value; if (b < a) return toast("“To” must be on or after “From”.");
+      const named = kind.value === "named"; const pid2 = named ? pSel.value : ""; const lc = named ? I.people.get(pid2).lc : lSel.value;
+      const hours = months().map((_, i) => (i >= a && i <= b ? Math.round(f * (named ? capOf(pid2, i) : I.cap[i]) * 10) / 10 : 0));
+      const id = newLineId(vid); pushUndo();
+      S.L.set(id, { project: pid, version: vid, key: "N-" + id.slice(-8), wbs: wSel.value, kind: named ? "named" : "generic", resource_id: pid2, lc, team_id: "", mode: mode.value, locked: false, hours, status: "draft", history: [], source: "manual" });
+      S.created.add(id); S.edits.set(id, {}); S.focusLine = id; S.collapsed.delete(wSel.value); close(); renderPlan(); toast("Line added. Save changes to keep it.");
+    } }, "Add line")]);
+});
+
+// export
+$("bExport").addEventListener("click", async () => {
+  const vid = curVer(); const v = S.V.get(vid); const lines = versionLines(vid);
+  const q = (x) => { const s = String(x ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const head = ["Project", "Version", "WBS", "WBS name", "Resource type", "Resource ID", "Resource or role", "Labor category", "Discipline", "Mode", "Locked", "Status", ...months(), "Total hours", "Burdened cost", "Billings"];
+  const rows = lines.map((L) => { const t = lineTotals(L); return [L.project, v.label, L.wbs, (I.wbs.get(L.wbs) || {}).name, L.resource_id ? "Named" : "Generic", L.resource_id, lineName(L), lcOf(L).name, discOf(L).code, L.mode, L.locked ? "Yes" : "No", STATUS[L.status], ...L.hours.map((x) => x || 0), Math.round(t.hrs * 10) / 10, Math.round(t.total), Math.round(t.bill)]; });
+  const csv = [head, ...rows].map((r) => r.map(q).join(",")).join("\n");
+  if (!S.downloads) return toast("Downloads aren’t available in this view.");
+  try { const r = await S.downloads.save({ filename: `${S.project}_${v.label.replace(/[^A-Za-z0-9]+/g, "_")}.csv`, data: csv }); if (r && r.status === "saved") toast("CSV saved."); }
+  catch (e) { if (e && e.code !== "cancelled" && e.code !== "declined") toast("The CSV couldn’t be saved."); }
+});
+
+// sync actuals
+$("bActuals").addEventListener("click", () => {
+  if (dirtyCount()) return toast("Save your grid changes before syncing actuals.");
+  const vid = curVer(); const v = S.V.get(vid); const idx = v.actuals_through + 1; const mk = months()[idx];
+  const lines = versionLines(vid);
+  const rows = lines.map((L) => ({ L, plan: Number(L.hours[idx]) || 0, act: (S.M.actuals[L.key] || {})[mk] })).filter((r) => r.act != null || r.plan);
+  const posted = lines.some((L) => (S.M.actuals[L.key] || {})[mk] != null);
+  if (!posted) return openModal("Sync actuals", h("p", { text: `No actuals have posted in S4 after ${mlong(months()[v.actuals_through])} for ${S.project}. The forecast already starts from what has been charged.` }), []);
+  const tp = sum(rows.map((r) => r.plan)), ta = sum(rows.map((r) => r.act || 0));
+  const top = rows.map((r) => ({ ...r, d: (r.act || 0) - r.plan })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 12);
+  const close = openModal(`Sync actuals for ${mlong(mk)}`, [
+    h("p", {}, "S4 has posted ", h("b", { text: fmtN(ta) }), ` actual hours on ${rows.filter((r) => r.act != null).length} lines for ${mlong(mk)}, against `, h("b", { text: fmtN(tp) }), " planned. Syncing replaces the plan for that month with what was charged and locks the month as actuals, so the forecast starts from there. Lines with no charges get zero."),
+    h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["Line", "WBS", "Planned", "Actual", "Change"].map((t, i) => h("th", { class: i > 1 ? "num" : null, text: t })))), h("tbody", {}, top.map((r) => h("tr", {}, h("td", { text: lineName(r.L) }), h("td", { text: r.L.wbs }), h("td", { class: "num", text: fmtH(r.plan) || "0" }), h("td", { class: "num", text: fmtH(r.act || 0) || "0" }), h("td", { class: "num " + (r.d > 0 ? "pos" : "neg"), text: (r.d > 0 ? "+" : r.d < 0 ? "−" : "") + fmtH(Math.abs(r.d)) }))))),
+    h("p", { class: "summary", style: "margin-top:8px", text: "Showing the 12 largest differences. Approval status doesn’t change: actuals are a fact, not a forecast decision." })],
+    [h("button", { class: "btn", onclick: () => close() }, "Cancel"), h("button", { class: "btn primary", onclick: () => { close(); guarded(async () => {
+      for (const L of lines) { const a = (S.M.actuals[L.key] || {})[mk] || 0; if ((Number(L.hours[idx]) || 0) !== a) { const hrs = S.L.get(L.id).hours.slice(); hrs[idx] = a; await updLine(L.id, { hours: hrs, history: await hist(S.L.get(L.id), "actuals synced", `${mlong(mk)}: ${a} h from S4`) }); } }
+      await S.db.doc("versions/" + vid).update({ actuals_through: idx }); S.V.set(vid, { ...S.V.get(vid), actuals_through: idx });
+    }, `Actuals synced through ${mlong(mk)}.`); } }, `Sync ${mlong(mk)} actuals`)]);
+});
+
+// sync from schedule
+$("bSched").addEventListener("click", () => {
+  if (dirtyCount()) return toast("Save your grid changes before syncing from the schedule.");
+  const vid = curVer(); const v = S.V.get(vid); const at = v.actuals_through; const lines = versionLines(vid);
+  const changes = [];
+  for (const w of S.M.wbs.filter((x) => x.project === S.project && isLeaf(x))) {
+    const plan = leafWin(vid, w.id), sch = S.M.schedule[w.id]; if (!sch) continue;
+    const moved = plan.s !== sch.s || plan.e !== sch.e;
+    const ls = lines.filter((L) => L.wbs === w.id);
+    const respread = [], skipped = [];
+    if (moved) for (const L of ls) {
+      if (L.mode !== "schedule" || L.locked) { skipped.push({ L, why: L.locked ? "locked" : "manual" }); continue; }
+      const etc = sum(L.hours.filter((_, i) => i > at)); const a = Math.max(sch.s, at + 1), b = Math.min(sch.e, NM() - 1); if (b < a || !etc) continue;
+      const wsum = sum(I.cap.slice(a, b + 1)); const hrs = L.hours.map((x, i) => (i <= at ? x : i >= a && i <= b ? Math.round((etc * I.cap[i] / wsum) * 10) / 10 : 0));
+      respread.push({ L, hrs });
+    }
+    let assign = null;
+    if (sch.assign) { const g = ls.find((L) => unfilled(L) && L.lc === sch.assign.lc); if (g) assign = { L: g, rid: sch.assign.resource_id, act: sch.assign.activity }; }
+    if (moved || assign) changes.push({ w, plan, sch, moved, respread, skipped, assign });
+  }
+  if (!changes.length) return openModal("Sync from schedule", h("p", { text: "This plan already matches the dates and assignments on the linked schedule activities." }), []);
+  const nL = sum(changes.map((c) => c.respread.length)), nA = changes.filter((c) => c.assign).length;
+  const body = [h("p", {}, "The linked schedule has moved since this plan was built. Lines in ", h("b", { text: "Schedule" }), " mode keep their remaining hours and are re-spread over the activity’s new dates; actual months stay as they are. Manual and locked lines are left alone.")];
+  for (const c of changes) {
+    body.push(h("div", { class: "panel pad", style: "margin-top:10px" },
+      h("b", { text: `${c.w.code} ${c.w.name}` }), c.moved ? h("p", { class: "summary", text: `Planned ${mlab(months()[c.plan.s])} – ${mlab(months()[c.plan.e])} → schedule now ${mlab(months()[c.sch.s])} – ${mlab(months()[c.sch.e])}. ${c.respread.length} ${c.respread.length === 1 ? "line" : "lines"} re-spread` + (c.skipped.length ? `; ${c.skipped.length} left as is (${c.skipped.map((s) => `${lineName(s.L)}, ${s.why}`).join("; ")}).` : ".") }) : null,
+      c.assign ? h("p", { class: "summary", text: `Activity ${c.assign.act} is assigned to ${(I.people.get(c.assign.rid) || {}).name}: fills the generic ${lcOf(c.assign.L).name} line.` }) : null));
+  }
+  body.push(h("p", { class: "summary", style: "margin-top:10px", text: "Changed lines that were submitted or approved go back to draft for re-approval." }));
+  const close = openModal("Sync from schedule", body, [h("button", { class: "btn", onclick: () => close() }, "Cancel"), h("button", { class: "btn primary", onclick: () => { close(); guarded(async () => {
+    const wd = { ...(v.wbs_dates || {}) };
+    for (const c of changes) {
+      for (const { L, hrs } of c.respread) { const base = S.L.get(L.id); await updLine(L.id, { hours: hrs, status: ["approved", "submitted", "rejected"].includes(base.status) ? "draft" : base.status, history: await hist(base, "schedule sync", `Re-spread to ${mlab(months()[c.sch.s])} – ${mlab(months()[c.sch.e])}`) }); }
+      if (c.assign) await updLine(c.assign.L.id, { resource_id: c.assign.rid, history: await hist(S.L.get(c.assign.L.id), "assigned", `From schedule activity ${c.assign.act}`) });
+      if (c.moved) wd[c.w.id] = { s: c.sch.s, e: c.sch.e };
+    }
+    await S.db.doc("versions/" + vid).update({ wbs_dates: wd }); S.V.set(vid, { ...S.V.get(vid), wbs_dates: wd });
+  }, `Synced from schedule: ${nL} ${nL === 1 ? "line" : "lines"} re-spread` + (nA ? `, ${nA} assignment${nA > 1 ? "s" : ""} filled.` : ".")); } }, "Apply schedule changes")]);
+});
+
+// assign
+function openAssign(id) {
+  const L = { id, ...eff(id) }; if (S.edits.has(id)) return toast("Save this line before assigning it.");
+  const me = persona(); const v = S.V.get(L.version); const cyc = cycleOf(L.version);
+  const load = loadFor(cyc, true, v.kind === "cr" ? L.version : null, id);
+  const need = sum(L.hours); const act = L.hours.map((x, i) => (x > 0 ? i : -1)).filter((i) => i >= 0);
+  const disc = lcOf(L).disc;
+  let pool = S.M.people; if (me.role === "manager") pool = pool.filter((p) => (I.team.get(p.team) || {}).owner === S.persona);
+  const cands = pool.map((p) => {
+    const pl = load.get(p.id) || new Array(NM()).fill(0);
+    const free = sum(act.map((i) => Math.max(0, capOf(p.id, i) - pl[i])));
+    const peak = Math.max(0, ...act.map((i) => (capOf(p.id, i) ? ((pl[i] + L.hours[i]) / capOf(p.id, i)) * 100 : 0)));
+    const match = I.lc.get(p.lc).disc === disc ? 2 : (I.disc.get(I.lc.get(p.lc).disc) || {}).category === (I.disc.get(disc) || {}).category ? 1 : 0;
+    return { p, free, peak, match };
+  }).sort((a, b) => b.match - a.match || a.peak - b.peak);
+  const list = h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["Person", "Discipline", "Team", "Free in these months", "Peak if assigned", ""].map((t, i) => h("th", { class: i === 3 || i === 4 ? "num" : null, text: t })))),
+    h("tbody", {}, cands.map((c) => h("tr", {}, h("td", {}, c.p.name, h("span", { class: "sub", text: I.lc.get(c.p.lc).name })), h("td", {}, h("span", { text: I.lc.get(c.p.lc).disc }), c.match === 2 ? h("span", { class: "sub", text: "Same discipline" }) : c.match === 1 ? h("span", { class: "sub", text: "Same category" }) : null),
+      h("td", { text: (I.team.get(c.p.team) || {}).name }), h("td", { class: "num", text: fmtN(c.free) + " h" }), h("td", { class: "num " + (c.peak > 100.5 ? "pos" : ""), text: Math.round(c.peak) + "%" }),
+      h("td", {}, h("button", { class: "btn small primary", onclick: () => { close(); guarded(async () => { await updLine(id, { resource_id: c.p.id, history: await hist(S.L.get(id), me.role === "manager" ? "pegged" : "assigned", `${c.p.name}`) }); }, `${c.p.name} assigned.`); } }, me.role === "manager" ? "Peg" : "Assign"))))));
+  const body = [h("p", {}, h("b", { text: `${lcOf(L).name} on ${L.wbs}` }), ` in ${v.label}: ${fmtN(need)} h, ${mlab(months()[act[0] ?? 0])} – ${mlab(months()[act[act.length - 1] ?? 0])}. People are ranked by discipline fit, then by how loaded they’d be across all projects.`)];
+  if (me.role === "cam") {
+    const tSel = h("select", {}, S.M.teams.map((t) => h("option", { value: t.id, text: `${t.name} (owner ${(I.persona.get(t.owner) || {}).name})` }))); tSel.value = teamOfLine(L) || S.M.teams[0].id;
+    body.push(h("div", { class: "panel pad", style: "margin:8px 0 12px" }, h("b", { text: "Hand it to a team" }), h("p", { class: "summary", text: "The team’s resource owner pegs a person from the organization side." }), h("div", { class: "row", style: "margin-top:6px" }, tSel, h("button", { class: "btn", onclick: () => { close(); guarded(async () => { await updLine(id, { team_id: tSel.value, history: await hist(S.L.get(id), "handed to team", (I.team.get(tSel.value) || {}).name) }); }, "Handed to the team."); } }, "Hand to team"))));
+  }
+  body.push(h("b", { text: me.role === "manager" ? "Peg someone from your team" : "Or assign a person" }), h("div", { class: "tw", style: "margin-top:6px" }, list));
+  const close = openModal("Fill demand", body, [], true);
+}
+function releaseLine(id) { guarded(async () => { await updLine(id, { resource_id: "", history: await hist(S.L.get(id), "released") }); }, "Person released; the role is unfilled again."); }
+
+// AI loader
+const SAMPLE_SHEET = `WBS,Task,Staff,Role,Start,End,FTE
+1.1.1,Program management,A. Sample,Program Mgr,Jan 2027,Jun 2027,0.2
+EV & scheduling,EVMS support,TBD,Program control analyst,2026-12,2027-09,0.5
+27.1.2.1,Subcontracts,TBD,Subcontract admin,Jan-27,Dec-27,0.3
+Req analysis,Requirements,J Example,Sys Eng,2026-12,2027-03,0.2
+Architecture,Interface definition,TBD,Systems engineer III,Feb 2027,Aug 2027,1
+27.2.1.2,Cyber architecture,Sage P.,Cyber,2027-01,2027-06,0.2
+Technical reviews,CDR prep,Quinn M,Systems Eng II,Mar 2027,May 2027,0.3
+HGS 27.3.2 fab,Antenna fabrication,TBD,Manufacturing tech,2027-05,2027-10,1`;
+$("bAI").addEventListener("click", () => {
+  const vid = curVer(); const pid = S.project; let rows = null; let results = null;
+  const status = h("p", { class: "summary" }); const area = h("div");
+  const file = h("input", { type: "file", accept: ".csv,.xlsx,.xls", "aria-label": "Staffing spreadsheet" });
+  const parse = (data, type) => { if (!window.XLSX) { toast("The spreadsheet reader didn’t load. Reload the page and try again."); return; } const wb = XLSX.read(data, { type }); const ws = wb.Sheets[wb.SheetNames[0]]; rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" }).filter((r) => r.some((c) => String(c).trim())); results = null; showRows(); };
+  file.addEventListener("change", async () => { const f = file.files[0]; if (!f) return; parse(await f.arrayBuffer(), "array"); });
+  const showRows = () => {
+    if (!rows || rows.length < 2) { fill(area, h("p", { class: "summary", text: "That sheet has no data rows." })); return; }
+    fill(area, h("p", { class: "summary", text: `${rows.length - 1} data rows. Claude maps each one to a work package, a named person or a labor category, and monthly hours.` }),
+      h("div", { class: "tw" }, h("table", { class: "list" },
+        h("thead", {}, h("tr", {}, rows[0].map((c) => h("th", { text: String(c) })))),
+        h("tbody", {}, rows.slice(1, 9).map((r) => h("tr", {}, rows[0].map((_, i) => h("td", { text: String(r[i] ?? "") }))))))),
+      rows.length > 9 ? h("p", { class: "summary", text: `…and ${rows.length - 9} more.` }) : null);
+    mapBtn.disabled = !S.sample;
+  };
+  const mapBtn = h("button", { class: "btn primary", disabled: true, onclick: () => runMap() }, "Map with Claude");
+  const addBtn = h("button", { class: "btn primary", hidden: true, onclick: () => addMapped() }, "Add lines");
+  async function runMap() {
+    mapBtn.disabled = true; status.textContent = "Claude is reading the sheet and matching rows to your WBS and people. This can take up to a minute.";
+    const [f0] = forecastRange(vid);
+    const leaves = S.M.wbs.filter((w) => w.project === pid && isLeaf(w)).map((w) => ({ code: w.code, name: w.name, control_account: (I.wbs.get(w.parent) || {}).name }));
+    const prompt = `You map a staffing spreadsheet onto a project's work breakdown structure (WBS) and resources.
+Project: ${pid} ${(I.proj.get(pid) || {}).name}
+Forecast months (YYYY-MM) with standard hours per month for one full-time person: ${JSON.stringify(months().map((m, i) => ({ m, hours: I.cap[i] })).filter((_, i) => i >= f0))}
+WBS work packages and planning packages (resource lines attach here): ${JSON.stringify(leaves)}
+Named people: ${JSON.stringify(S.M.people.map((p) => ({ id: p.id, name: p.name, labor_category: I.lc.get(p.lc).name })))}
+Labor categories (use for unnamed, TBD or generic staff): ${JSON.stringify(S.M.labor_cats.map((l) => ({ id: l.id, name: l.name, discipline: (I.disc.get(l.disc) || {}).name || l.disc })))}
+Spreadsheet rows, header first: ${JSON.stringify(rows.slice(0, 81))}
+For each data row decide: the WBS code it belongs to (match codes, partial codes or names); the named person's id if the row names a known person (match full names, initials or abbreviations), otherwise null; the labor category id that best fits the role (for named people, use their own category); and the monthly hours. If the row has monthly hour columns, use them. If it gives FTE with start and end dates, hours for each month in range = FTE × that month's standard hours. Only use forecast months from the list.
+Reply with only JSON, no other text: {"lines":[{"row":<1-based data row number>,"wbs":"<code or null>","resource_id":"<id or null>","labor_category":"<id or null>","hours":{"YYYY-MM":<number>},"confidence":"high"|"medium"|"low","note":"<short reason>"}]}`;
+    try {
+      const out = await S.sample.json(prompt, { modelTier: "default" });
+      const okW = new Set(myLeaves(pid).map((w) => w.id)); const allW = new Set(leaves.map((w) => w.code));
+      results = (out && Array.isArray(out.lines) ? out.lines : []).map((r) => {
+        const person = r.resource_id && I.people.get(String(r.resource_id)); const lc = person ? person.lc : r.labor_category && I.lc.has(r.labor_category) ? r.labor_category : null;
+        const hours = months().map((m, i) => (i >= f0 && r.hours && Number(r.hours[m]) > 0 ? Math.round(Number(r.hours[m]) * 10) / 10 : 0));
+        const problems = []; if (!r.wbs || !allW.has(r.wbs)) problems.push("no matching work package"); else if (!okW.has(r.wbs)) problems.push("not on your control accounts");
+        if (!lc) problems.push("no matching person or role"); if (!sum(hours)) problems.push("no forecast hours");
+        return { ...r, person, lc, hours, problems, take: !problems.length };
+      });
+      status.textContent = `Mapped ${results.length} rows. Untick anything you don’t want, then add them as draft lines.`;
+      showResults();
+    } catch (e) { status.textContent = e && e.code === "not_granted" ? "Claude access was declined for this page, so the AI loader can’t run." : e && e.code === "rate_limited" ? "Too many requests just now. Try again in a minute." : "Claude couldn’t map this sheet. Check that it has one row per staffing line and try again."; mapBtn.disabled = false; }
+  }
+  function showResults() {
+    fill(area, h("div", { class: "tw" }, h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["", "Row", "Work package", "Person or role", "Hours", "Months", "Confidence", "Note"].map((t) => h("th", { text: t })))),
+      h("tbody", {}, results.map((r) => { const cb = h("input", { type: "checkbox", "aria-label": "Include row " + r.row, disabled: !!r.problems.length }); cb.checked = r.take; cb.addEventListener("change", () => { r.take = cb.checked; addBtn.textContent = `Add ${results.filter((x) => x.take).length} lines as draft`; });
+        const ms = r.hours.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
+        return h("tr", {}, h("td", {}, cb), h("td", { text: r.row }), h("td", {}, r.wbs || "—", h("span", { class: "sub", text: (I.wbs.get(r.wbs) || {}).name || "" })), h("td", {}, r.person ? r.person.name : r.lc ? (I.lc.get(r.lc) || {}).name + " (generic)" : "—"),
+          h("td", { class: "num", text: fmtN(sum(r.hours)) }), h("td", { text: ms.length ? `${mlab(months()[ms[0]])} – ${mlab(months()[ms[ms.length - 1]])}` : "—" }), h("td", { class: r.confidence === "low" ? "pos" : null, text: r.confidence || "" }),
+          h("td", { style: "white-space:normal;min-width:220px" }, r.problems.length ? h("span", { class: "pos", text: "Can’t add: " + r.problems.join(", ") + ". " }) : null, r.note || ""));
+      })))));
+    addBtn.hidden = false; addBtn.textContent = `Add ${results.filter((x) => x.take).length} lines as draft`; mapBtn.hidden = true;
+  }
+  function addMapped() {
+    const take = results.filter((r) => r.take); if (!take.length) return toast("Tick at least one row.");
+    pushUndo();
+    for (const r of take) { const id = newLineId(vid); S.L.set(id, { project: pid, version: vid, key: "AI-" + id.slice(-8), wbs: r.wbs, kind: r.person ? "named" : "generic", resource_id: r.person ? r.person.id : "", lc: r.lc, team_id: "", mode: "manual", locked: false, hours: r.hours, status: "draft", history: [], source: "ai" }); S.created.add(id); S.edits.set(id, {}); S.collapsed.delete(r.wbs); }
+    close(); renderPlan(); toast(`Added ${take.length} lines. Review them in the grid, then save.`);
+  }
+  const close = openModal("AI loader: staffing spreadsheet", [
+    h("p", {}, "Upload a staffing sheet in any layout (CSV or Excel). Claude matches each row to a work package on ", h("b", { text: pid }), ", a named person or a labor category, and turns FTE and dates into monthly hours. Nothing is added until you review it, and added lines start as drafts on your control accounts."),
+    h("div", { class: "row", style: "margin:10px 0" }, file, h("button", { class: "btn", onclick: () => parse(SAMPLE_SHEET, "string") }, "Use the sample staffing sheet")),
+    S.sample ? null : h("p", { class: "notice bad", text: "Claude isn’t available in this view, so rows can’t be mapped here." }),
+    area, status], [h("button", { class: "btn", onclick: () => close() }, "Cancel"), mapBtn, addBtn], true);
+});
+// ---------- ASSIGNMENTS ----------
+function renderAssign() {
+  const host = $("v-assign"); const pid = S.project; const me = persona();
+  const ui = S.ui.asg || (S.ui.asg = { q: "", kind: "", show: me.role === "manager" ? "team" : "unfilled" });
+  const all = allLines().filter((L) => L.project === pid && L.kind === "generic");
+  const open = all.filter(unfilled);
+  const tot = open.reduce((a, L) => { const t = lineTotals(L); a.h += t.hrs; a.c += t.total; return a; }, { h: 0, c: 0 });
+  const teamed = open.filter((L) => L.team_id).length;
+  let rows = ui.show === "filled" ? all.filter((L) => L.resource_id) : ui.show === "team" ? open.filter((L) => approverOf(L) === S.persona) : open;
+  if (ui.kind) rows = rows.filter((L) => (verOf(L) || {}).kind === ui.kind);
+  if (ui.q) { const q = ui.q.toLowerCase(); rows = rows.filter((L) => [lcOf(L).name, discOf(L).name, discOf(L).code, L.wbs, (verOf(L) || {}).label, lineName(L)].join(" ").toLowerCase().includes(q)); }
+  rows.sort((a, b) => discOf(a).category.localeCompare(discOf(b).category) || a.wbs.localeCompare(b.wbs) || (verOf(a).kind > verOf(b).kind ? 1 : -1));
+  const kindSel = h("select", { "aria-label": "Plan type" }, [["", "All plans"], ["baseline", "Baseline"], ["eac", "Forecasts"], ["cr", "Change requests"]].map(([v, t]) => h("option", { value: v, text: t }))); kindSel.value = ui.kind;
+  kindSel.addEventListener("change", () => { ui.kind = kindSel.value; renderAssign(); });
+  const showSel = h("select", { "aria-label": "Show" }, [["unfilled", "Unfilled demand"], ["team", me.role === "manager" ? "Waiting on my teams" : "Owned by my teams"], ["filled", "Filled roles"]].map(([v, t]) => h("option", { value: v, text: t }))); showSel.value = ui.show;
+  showSel.addEventListener("change", () => { ui.show = showSel.value; renderAssign(); });
+  const q = h("input", { type: "search", placeholder: "Search role, WBS, version…", "aria-label": "Search", value: ui.q, style: "min-width:220px" });
+  q.addEventListener("input", () => { ui.q = q.value; const pos = q.selectionStart; renderAssign(); const n = host.querySelector('input[type="search"]'); n.focus(); n.setSelectionRange(pos, pos); });
+  fill(host,
+    h("div", { class: "row" }, h("div", {}, h("h2", { style: "margin:0;font-size:18px;font-weight:600", text: "Unfilled demand" }), h("p", { class: "summary", text: `Generic roles across all resource plans for ${pid}: the baseline, forecasts and change requests. Assign a person to fill a slot or hand it to a team; resource owners peg people from the organization side.` }))),
+    h("div", { class: "kpis" }, [["Unfilled roles", fmtN(open.length)], ["Open hours", fmtN(tot.h)], ["Open burdened cost", fmt$(tot.c)], ["Team-assigned", `${teamed} / ${open.length}`], ["From the proposal", `${open.filter((L) => L.source === "proposal").length} in the baseline`]].map(([k, v]) => h("div", { class: "kpi" }, h("span", { text: k }), h("b", { text: v })))),
+    h("div", { class: "row", style: "margin-bottom:8px" }, q, kindSel, showSel, h("span", { class: "summary", text: `${rows.length} shown` })),
+    h("div", { class: "panel tw", style: "max-height:65vh;overflow:auto" }, h("table", { class: "list" },
+      h("thead", {}, h("tr", {}, ["Role / discipline", "WBS", "Plan version", "Hours", "Burdened", "Team", "Action"].map((t, i) => h("th", { class: i === 3 || i === 4 ? "num" : null, text: t })))),
+      h("tbody", {}, rows.length ? rows.map((L) => { const v = verOf(L); const t = lineTotals(L); const team = L.team_id ? I.team.get(L.team_id) : null;
+        return h("tr", {}, h("td", {}, h("b", { text: discOf(L).name, style: "font-weight:500" }), h("span", { class: "sub", text: `${lcOf(L).name} · ${discOf(L).code}` + (L.resource_id ? ` · filled by ${lineName(L)}` : "") })),
+          h("td", { text: L.wbs }), h("td", {}, (v.kind === "baseline" || !v.open ? "🔒 " : ""), v.label), h("td", { class: "num", text: fmtN(t.hrs) }), h("td", { class: "num", text: fmt$(t.total) }),
+          h("td", { text: team ? team.name : "—" }),
+          h("td", {}, L.resource_id ? (canAssign(L) ? h("button", { class: "linkbtn", onclick: () => releaseLine(L.id) }, "Release") : "") : canAssign(L) ? h("button", { class: "linkbtn", onclick: () => openAssign(L.id) }, me.role === "manager" ? "Peg person" : "Assign") : h("span", { class: "muted small", text: me.role === "cam" ? "Not your CA" : "" })));
+      }) : h("tr", {}, h("td", { colspan: 7, class: "empty muted", style: "padding:20px", text: ui.show === "team" ? "Nothing is waiting on your teams." : "No roles match." }))))));
+}
+
+// ---------- APPROVALS ----------
+function impact(L) {
+  if (!L.resource_id) return null;
+  const v = S.V.get(L.version); const load = loadFor(cycleOf(L.version), true, v.kind === "cr" ? L.version : null, L.id);
+  const base = load.get(L.resource_id) || new Array(NM()).fill(0);
+  const caps = months().map((_, i) => capOf(L.resource_id, i));
+  const u = base.map((x, i) => (caps[i] ? ((x + (Number(L.hours[i]) || 0)) / caps[i]) * 100 : 0)); const u0 = base.map((x, i) => (caps[i] ? (x / caps[i]) * 100 : 0));
+  let pk = 0; u.forEach((x, i) => { if (x > u[pk]) pk = i; });
+  return { u, u0, pk, peak: u[pk], peak0: u0[pk], over: u.filter((x, i) => x > 100.5 && L.hours[i] > 0).length };
+}
+function renderApprove() {
+  const host = $("v-approve"); const me = persona();
+  const open = allLines().filter((L) => isOpenV(L.version));
+  const queue = me.role === "manager" ? open.filter((L) => L.status === "submitted" && approverOf(L) === S.persona) : open.filter((L) => camOf(L) === S.persona && ["submitted", "rejected"].includes(L.status));
+  queue.sort((a, b) => a.project.localeCompare(b.project) || (a.resource_id ? 0 : 1) - (b.resource_id ? 0 : 1) || lineName(a).localeCompare(lineName(b)));
+  const items = queue.map((L) => approvalItem(L, me));
+  const bulk = me.role === "manager" && queue.length && !S.readOnly ? h("button", { class: "btn good", disabled: S.busy, onclick: () => guarded(async () => { let n = 0, held = 0; for (const L of queue) { const im = impact(L); if (im && im.over) { held++; continue; } await updLine(L.id, { status: "approved", history: await hist(S.L.get(L.id), "approved", "Bulk: within capacity") }); n++; } return { n, held }; }, (r) => `Approved ${r.n} ${r.n === 1 ? "line" : "lines"}.` + (r.held ? ` ${r.held} over capacity left for you to review.` : "")) }, "Approve all that stay within capacity") : null;
+  const done = []; for (const L of allLines()) for (const e of L.history || []) if (["approved", "rejected", "pegged"].includes(e.action) && (me.role === "manager" ? e.persona === S.persona : camOf(L) === S.persona) && e.at > "2026-11-01") done.push({ L, e });
+  done.sort((a, b) => b.e.at.localeCompare(a.e.at));
+  fill(host,
+    h("div", { class: "row" }, h("p", { class: "summary" }, me.role === "manager" ? [h("b", { text: queue.length }), ` ${queue.length === 1 ? "line is" : "lines are"} waiting for you across all projects. Named lines show the person’s monthly load across every project if you approve; generic lines are demand on your team.`] : me.role === "cam" ? [h("b", { text: queue.length }), " of your lines are waiting or were sent back."] : "The planning administrator doesn’t approve resource lines. Switch to a resource manager."), h("span", { class: "spacer" }), bulk),
+    h("div", { class: "queue", style: "margin-top:10px" }, items.length ? items : h("div", { class: "panel pad muted", text: me.role === "manager" ? "You’re all caught up." : "Nothing to follow up on." })),
+    h("h3", { style: "font-size:15px;margin:24px 0 8px;font-weight:600", text: "Recent decisions" }),
+    h("div", { class: "panel tw" }, h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["When", "Line", "Project", "Version", "Hours", "Decision", "By", "Note"].map((t, i) => h("th", { class: i === 4 ? "num" : null, text: t })))),
+      h("tbody", {}, done.length ? done.slice(0, 15).map(({ L, e }) => h("tr", {}, h("td", { text: new Date(e.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) }), h("td", { text: lineName(L) }), h("td", { text: L.project }), h("td", { text: (verOf(L) || {}).label }), h("td", { class: "num", text: fmtN(sum(L.hours)) }), h("td", {}, h("span", { class: "chip dot " + (e.action === "pegged" ? "approved" : e.action), text: e.action === "pegged" ? "Pegged" : STATUS[e.action] })), h("td", { text: (I.persona.get(e.persona) || {}).name || "—" }), h("td", { style: "white-space:normal;min-width:200px", text: e.note || "" }))) : h("tr", {}, h("td", { colspan: 8, class: "muted", style: "padding:16px", text: "No decisions this month." }))))));
+}
+function approvalItem(L, me) {
+  const im = impact(L); const v = verOf(L);
+  const box = h("div", { class: "panel pad" });
+  box.append(h("div", { class: "row" }, h("b", { text: `${lineName(L)}${L.resource_id ? "" : " (generic)"} on ${L.wbs}`, style: "font-size:15px" }), h("span", { class: "summary", text: `${L.project} · ${v.label} · ${(I.wbs.get(L.wbs) || {}).name} · ${fmtN(sum(L.hours))} h · ${fmt$(lineTotals(L).total)} burdened · planned by ${(I.persona.get(camOf(L)) || {}).name}` })));
+  if (im) box.append(h("div", { class: "strip" }, im.u.map((u, i) => h("div", { class: L.hours[i] > 0 ? band(u) : "", title: `${mlong(months()[i])}: ${Math.round(u)}% with this line, ${Math.round(im.u0[i])}% without; this line ${fmtH(L.hours[i]) || 0} h` }, L.hours[i] > 0 ? Math.round(u) + "%" : ""))), h("div", { class: "strip-l" }, months().map((m, i) => h("span", { text: i % 3 ? "" : mlab(m) }))));
+  const verdict = h("span", { class: "summary", style: "flex:1;min-width:220px" });
+  if (im) fill(verdict, im.over ? [h("b", { class: "pos", text: `Over capacity in ${im.over} ${im.over === 1 ? "month" : "months"}` }), `, peaking at ${Math.round(im.peak)}% in ${mlong(months()[im.pk])} (${Math.round(im.peak0)}% without this line).`] : [h("b", { text: "Within capacity" }), `: peak ${Math.round(im.peak)}% in ${mlong(months()[im.pk])}.`]);
+  else fill(verdict, h("b", { text: "Generic demand" }), `: ${fmtN(sum(L.hours))} h of ${lcOf(L).name} for ${(I.team.get(teamOfLine(L)) || {}).name} to staff.`);
+  const foot = h("div", { class: "row", style: "margin-top:10px" }, verdict);
+  if (me.role === "manager" && L.status === "submitted" && !S.readOnly) {
+    const ui = S.ui.rej || (S.ui.rej = new Set());
+    foot.append(h("button", { class: "btn good", disabled: S.busy, onclick: () => guarded(async () => { await updLine(L.id, { status: "approved", history: await hist(S.L.get(L.id), "approved") }); }, "Approved.") }, "Approve"), h("button", { class: "btn warn", onclick: () => { ui.has(L.id) ? ui.delete(L.id) : ui.add(L.id); renderApprove(); } }, "Reject…"));
+    box.append(foot);
+    if (ui.has(L.id)) { const ta = h("textarea", { "aria-label": "Reason", placeholder: "Tell the control account manager what to change: which months, how much, or who else could do it.", style: "flex:1;min-width:240px;min-height:56px" }); const go = h("button", { class: "btn warn", disabled: true, onclick: () => guarded(async () => { await updLine(L.id, { status: "rejected", history: await hist(S.L.get(L.id), "rejected", ta.value.trim()) }); ui.delete(L.id); }, "Rejected and sent back.") }, "Reject line"); ta.addEventListener("input", () => (go.disabled = !ta.value.trim())); box.append(h("div", { class: "row", style: "margin-top:8px" }, ta, go)); }
+  } else {
+    foot.append(h("span", { class: "chip dot " + L.status, text: STATUS[L.status] }));
+    if (me.role === "cam" && L.status === "submitted" && !S.readOnly) foot.append(h("button", { class: "linkbtn", onclick: () => guarded(async () => { await updLine(L.id, { status: "draft", history: await hist(S.L.get(L.id), "withdrawn") }); }, "Withdrawn to draft.") }, "Withdraw"));
+    box.append(foot);
+    const last = [...(L.history || [])].reverse().find((x) => x.action === "rejected");
+    if (last && L.status === "rejected") box.append(h("p", { class: "summary", style: "margin-top:6px", text: `${(I.persona.get(last.persona) || {}).name}: “${last.note}” Fix it in Demand planning, save, and submit again.` }));
+  }
+  return box;
+}
+
+// ---------- STAFF CAPACITY ----------
+function cycleOpts() { const cs = [...new Set([...S.V.values()].filter((v) => v.kind !== "cr").map((v) => v.cycle))].sort(); return cs.map((c) => [c, c === "BL" ? "Baselines" : mlong(c) + " EAC"]); }
+function renderCapacity() {
+  const host = $("v-capacity"); const me = persona();
+  const ui = S.ui.cap || (S.ui.cap = { cycle: latestEacCycle(), mgr: me.role === "manager" ? S.persona : "", cam: me.role === "cam" ? S.persona : "", cat: "", pending: true, person: null });
+  const sel = (opts, val, on, label) => { const s = h("select", { "aria-label": label }, opts.map(([v, t]) => h("option", { value: v, text: t }))); s.value = val; s.addEventListener("change", () => { on(s.value); renderCapacity(); }); return h("label", { class: "field" }, label, s); };
+  const cats = [...new Set([...I.disc.values()].map((d) => d.category))];
+  const chk = h("input", { type: "checkbox" }); chk.checked = ui.pending; chk.addEventListener("change", () => { ui.pending = chk.checked; renderCapacity(); });
+  const load = loadFor(ui.cycle, ui.pending, null);
+  const camPeople = ui.cam ? new Set(allLines().filter((L) => L.resource_id && camOf(L) === ui.cam && (S.V.get(L.version) || {}).cycle === ui.cycle).map((L) => L.resource_id)) : null;
+  const people = S.M.people.filter((p) => (!ui.mgr || (I.team.get(p.team) || {}).owner === ui.mgr) && (!ui.cat || (I.disc.get(I.lc.get(p.lc).disc) || {}).category === ui.cat) && (!camPeople || camPeople.has(p.id)));
+  const rows = people.map((p) => { const a = load.get(p.id) || new Array(NM()).fill(0); const u = a.map((x, i) => (capOf(p.id, i) ? (x / capOf(p.id, i)) * 100 : 0)); return { p, a, u, peak: Math.max(...u), over: u.filter((x) => x > 100.5).length }; }).sort((x, y) => y.peak - x.peak);
+  if (!rows.some((r) => r.p.id === ui.person)) ui.person = rows[0] ? rows[0].p.id : null;
+  // demand vs supply by discipline (unfilled generic hours vs free named hours)
+  const dmd = new Map(); for (const L of allLines()) { const v = S.V.get(L.version); if (!v || v.cycle !== ui.cycle || v.kind === "cr" || !unfilled(L) || !counts(L.status, ui.pending)) continue; const d = discOf(L).code; dmd.set(d, (dmd.get(d) || 0) + sum(L.hours)); }
+  const sup = new Map(); for (const p of S.M.people) { const d = I.lc.get(p.lc).disc; const a = load.get(p.id) || new Array(NM()).fill(0); sup.set(d, (sup.get(d) || 0) + sum(a.map((x, i) => Math.max(0, capOf(p.id, i) - x)))); }
+  const ds = [...new Set([...dmd.keys()])].map((d) => ({ d, need: dmd.get(d) || 0, free: sup.get(d) || 0 })).filter((x) => !ui.cat || (I.disc.get(x.d) || {}).category === ui.cat).sort((a, b) => (b.need - b.free) - (a.need - a.free));
+  const det = h("div", { class: "panel pad" });
+  fill(host,
+    h("div", { class: "row" }, sel(cycleOpts(), ui.cycle, (v) => (ui.cycle = v), "Plan cycle"), sel([["", "All"], ...S.M.personas.filter((p) => p.role === "manager").map((p) => [p.id, p.name])], ui.mgr, (v) => (ui.mgr = v), "Resource manager"), sel([["", "All"], ...S.M.personas.filter((p) => p.role === "cam").map((p) => [p.id, p.name])], ui.cam, (v) => (ui.cam = v), "Control account manager"), sel([["", "All"], ...cats.map((c) => [c, c])], ui.cat, (v) => (ui.cat = v), "Discipline category"), h("label", { class: "field", style: "flex-direction:row;align-items:center;gap:6px;padding-top:16px" }, chk, "Include pending hours")),
+    h("p", { class: "summary", style: "margin:10px 0" }, h("b", { text: rows.length }), ` ${rows.length === 1 ? "person" : "people"} in view, `, h("b", { text: rows.filter((r) => r.over).length }), " over capacity in at least one month." + (ui.cam ? ` Showing people on ${(I.persona.get(ui.cam) || {}).name}’s control accounts, with all their other work too.` : "")),
+    h("div", { class: "two" }, h("div", { class: "panel tw" }, h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["Person", "Next 18 months", "Peak", "Over"].map((t, i) => h("th", { class: i > 1 ? "num" : null, text: t })))),
+      h("tbody", {}, rows.length ? rows.map((r) => { const tr = h("tr", { class: "pick", tabindex: "0", "aria-selected": r.p.id === ui.person ? "true" : "false" }, h("td", {}, h("span", { text: r.p.name, style: "font-weight:500" }), h("span", { class: "sub", text: `${I.lc.get(r.p.lc).name}, ${(I.team.get(r.p.team) || {}).name}` })), h("td", {}, h("span", { class: "spark", "aria-hidden": "true" }, r.u.map((u) => h("i", { class: u > 100.5 ? "o" : null, style: `height:${Math.max(2, Math.min(18, (u / 130) * 18))}px` })))), h("td", { class: "num " + (r.peak > 100.5 ? "pos" : ""), text: Math.round(r.peak) + "%" }), h("td", { class: "num", text: r.over || "—" }));
+        const pick = () => { ui.person = r.p.id; renderCapacity(); }; tr.addEventListener("click", pick); tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }); return tr; }) : h("tr", {}, h("td", { colspan: 4, class: "muted", style: "padding:16px", text: "Nobody matches these filters." }))))), det),
+    h("h3", { style: "font-size:15px;margin:22px 0 4px;font-weight:600", text: "Unfilled demand against free capacity, by discipline" }),
+    h("p", { class: "summary", style: "margin-bottom:8px", text: "Generic hours that still need a person, compared with the hours named people in the same discipline have free in this cycle. A gap means hiring, subcontracting or re-planning." }),
+    h("div", { class: "panel tw" }, h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["Discipline", "Code", "Unfilled hours", "Free named hours", "Gap", ""].map((t, i) => h("th", { class: i > 1 && i < 5 ? "num" : null, text: t })))),
+      h("tbody", {}, ds.map((x) => { const gap = x.need - x.free; return h("tr", {}, h("td", { text: (I.disc.get(x.d) || {}).name || x.d }), h("td", { text: x.d }), h("td", { class: "num", text: fmtN(x.need) }), h("td", { class: "num", text: fmtN(x.free) }), h("td", { class: "num " + (gap > 0 ? "pos" : "neg"), text: (gap > 0 ? "short " : "spare ") + fmtN(Math.abs(gap)) }), h("td", {}, h("span", { class: "dbar", style: `width:${Math.min(160, Math.round(Math.abs(gap) / 40))}px;background:${gap > 0 ? "var(--bad)" : "var(--ok)"}` }))); })))));
+  if (!ui.person) { fill(det, h("p", { class: "muted", text: "Pick a person." })); return; }
+  const p = I.people.get(ui.person);
+  const chartBox = h("div", { class: "chart", id: "cdChart" }); const meta = h("p", { class: "summary" }); const leg = h("div", { class: "legend" }); const tbl = h("div", { class: "tw", style: "margin-top:12px" });
+  fill(det, h("h3", { style: "margin:0;font-size:15px;font-weight:600", text: `${p.name} (${p.id})` }), meta, chartBox, leg, tbl);
+  const r = personChart(chartBox, p.id, ui.cycle, ui.pending, null, null);
+  const over = r.tops.map((t, i) => t > r.caps[i] + 0.5).filter(Boolean).length;
+  meta.textContent = `${I.lc.get(p.lc).name}, ${(I.team.get(p.team) || {}).name}. ${fmtN(sum(r.tops))} h planned against ${fmtN(sum(r.caps))} h capacity; ${over ? over + (over === 1 ? " month" : " months") + " over." : "within capacity every month."}`;
+  fill(leg, r.projs.map((id) => h("span", {}, h("i", { style: `background:${r.color(id)}` }), `${id} ${(I.proj.get(id) || {}).name}`)), h("span", {}, h("i", { style: "background:repeating-linear-gradient(45deg,var(--muted) 0 2px,transparent 2px 5px)" }), "Hatched: draft or waiting"), h("span", {}, h("i", { style: "background:none;border:0;border-top:2px dashed var(--ink);height:0;width:16px" }), "Capacity"));
+  fill(tbl, h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["Project", "WBS", "CAM", "Version", "Status", "Hours"].map((t, i) => h("th", { class: i === 5 ? "num" : null, text: t })))), h("tbody", {}, r.lines.map((L) => h("tr", {}, h("td", { text: L.project }), h("td", {}, L.wbs, h("span", { class: "sub", text: (I.wbs.get(L.wbs) || {}).name })), h("td", { text: (I.persona.get(camOf(L)) || {}).name }), h("td", { text: (verOf(L) || {}).label }), h("td", {}, h("span", { class: "chip dot " + L.status, text: STATUS[L.status] })), h("td", { class: "num", text: fmtN(sum(L.hours)) }))))));
+}
+
+// ---------- COMPARE ----------
+function renderCompare() {
+  const host = $("v-compare"); const pid = S.project; const vers = projVersions(pid);
+  const ui = S.ui.cmp && S.ui.cmp.pid === pid ? S.ui.cmp : (S.ui.cmp = { pid, a: (vers.find((v) => v.cycle === "2026-10") || vers[0]).id, b: (vers.find((v) => v.open && v.kind === "eac") || vers[vers.length - 1]).id, unit: "h", group: "ca", pending: true, cam: "", mgr: "" });
+  const sel = (opts, val, on, label) => { const s = h("select", { "aria-label": label }, opts.map(([v, t]) => h("option", { value: v, text: t }))); s.value = val; s.addEventListener("change", () => { on(s.value); renderCompare(); }); return h("label", { class: "field" }, label, s); };
+  const chk = h("input", { type: "checkbox" }); chk.checked = ui.pending; chk.addEventListener("change", () => { ui.pending = chk.checked; renderCompare(); });
+  const keep = (L) => counts(L.status, ui.pending) && (!ui.cam || camOf(L) === ui.cam) && (!ui.mgr || approverOf(L) === ui.mgr);
+  const caOf = (w) => { let x = I.wbs.get(w); while (x && x.type !== "CA") x = I.wbs.get(x.parent); return x ? x.id : w; };
+  const key = (L) => ui.group === "ca" ? caOf(L.wbs) : ui.group === "person" ? (L.resource_id || "G:" + L.lc) : ui.group === "disc" ? discOf(L).code : camOf(L);
+  const label = (k) => ui.group === "ca" ? `${k} ${(I.wbs.get(k) || {}).name || ""}` : ui.group === "person" ? (k.startsWith("G:") ? (I.lc.get(k.slice(2)) || {}).name + " (generic)" : (I.people.get(k) || {}).name) : ui.group === "disc" ? `${k} ${(I.disc.get(k) || {}).name || ""}` : (I.persona.get(k) || {}).name || k;
+  const n = NM(); const wa = new Array(n).fill(0), wb = new Array(n).fill(0); const agg = new Map();
+  for (const L of allLines()) { if ((L.version !== ui.a && L.version !== ui.b) || !keep(L)) continue; const k = key(L); const r = agg.get(k) || { a: 0, b: 0 }; const t = sum(L.hours.map((_, i) => valueIn(L, i, ui.unit))); if (L.version === ui.a) { r.a += t; L.hours.forEach((_, i) => (wa[i] += valueIn(L, i, ui.unit))); } if (L.version === ui.b) { r.b += t; L.hours.forEach((_, i) => (wb[i] += valueIn(L, i, ui.unit))); } agg.set(k, r); }
+  const f = ui.unit === "h" ? (x) => fmtN(x) + " h" : fmt$; const ta = sum(wa), tb = sum(wb), d = tb - ta;
+  const la = S.V.get(ui.a).label, lb = S.V.get(ui.b).label;
+  const chart = h("div", { class: "chart" });
+  const rows = [...agg].map(([k, r]) => ({ k, ...r, d: r.b - r.a })).sort((p, q) => Math.abs(q.d) - Math.abs(p.d)); const maxd = Math.max(1, ...rows.map((r) => Math.abs(r.d)));
+  fill(host,
+    h("div", { class: "row" }, sel(vers.map((v) => [v.id, v.label]), ui.a, (v) => (ui.a = v), "From"), sel(vers.map((v) => [v.id, v.label]), ui.b, (v) => (ui.b = v), "To"), sel([["h", "Hours"], ["total", "Burdened cost"], ["bill", "Billings"]], ui.unit, (v) => (ui.unit = v), "Measure"), sel([["ca", "Control account"], ["person", "Person or role"], ["disc", "Discipline"], ["cam", "Control account manager"]], ui.group, (v) => (ui.group = v), "Group by"), sel([["", "All"], ...S.M.personas.filter((p) => p.role === "cam").map((p) => [p.id, p.name])], ui.cam, (v) => (ui.cam = v), "CAM"), sel([["", "All"], ...S.M.personas.filter((p) => p.role === "manager").map((p) => [p.id, p.name])], ui.mgr, (v) => (ui.mgr = v), "Resource manager"), h("label", { class: "field", style: "flex-direction:row;align-items:center;gap:6px;padding-top:16px" }, chk, "Include pending")),
+    h("p", { class: "summary", style: "margin:10px 0" }, `${lb}: `, h("b", { text: f(tb) }), ` against `, h("b", { text: f(ta) }), ` in ${la}, `, h("b", { class: d > 0 ? "pos" : d < 0 ? "neg" : null, text: (d > 0 ? "+" : d < 0 ? "−" : "") + f(Math.abs(d)) }), ta ? ` (${d >= 0 ? "+" : "−"}${Math.abs(Math.round((d / ta) * 100))}%).` : ".", ui.a === ui.b ? " Pick two different versions." : ""),
+    h("div", { class: "panel pad" }, chart, h("div", { class: "legend" }, h("span", {}, h("i", { style: "background:none;border:0;border-top:2px dashed var(--muted);height:0;width:16px" }), la), h("span", {}, h("i", { style: "background:var(--accent);height:3px;border:0;width:16px" }), lb))),
+    h("div", { class: "panel tw", style: "margin-top:12px" }, h("table", { class: "list" }, h("thead", {}, h("tr", {}, [{ ca: "Control account", person: "Person or role", disc: "Discipline", cam: "CAM" }[ui.group], la, lb, "Change", "%", ""].map((t, i) => h("th", { class: i > 0 && i < 5 ? "num" : null, text: t })))),
+      h("tbody", {}, rows.length ? rows.map((r) => h("tr", {}, h("td", { text: label(r.k) }), h("td", { class: "num", text: f(r.a) }), h("td", { class: "num", text: f(r.b) }), h("td", { class: "num " + (r.d > 0.5 ? "pos" : r.d < -0.5 ? "neg" : ""), text: (r.d > 0.5 ? "+" : r.d < -0.5 ? "−" : "") + f(Math.abs(r.d)) }), h("td", { class: "num", text: r.a ? `${r.d >= 0 ? "+" : "−"}${Math.abs(Math.round((r.d / r.a) * 100))}%` : "new" }), h("td", { style: "min-width:130px" }, h("span", { class: "dbar", style: `width:${Math.round((Math.abs(r.d) / maxd) * 120)}px;background:${r.d > 0 ? "var(--bad)" : "var(--ok)"}` })))) : h("tr", {}, h("td", { colspan: 6, class: "muted", style: "padding:16px", text: "Nothing matches these filters." }))))));
+  const W = Math.max(300, chart.clientWidth || 800), H = 200, ml = 54, mb = 22, mt = 10; const ymax = Math.max(1, ...wa, ...wb) * 1.1; const y = (v) => mt + (H - mt - mb) * (1 - v / ymax); const x = (i) => ml + (W - ml - 10) * (i / (n - 1));
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Monthly ${ui.unit === "h" ? "hours" : "dollars"}, ${la} against ${lb}` });
+  const raw = ymax / 5, pw = Math.pow(10, Math.floor(Math.log10(raw))); const step = [1, 2, 5, 10].map((m) => m * pw).find((v) => v >= raw);
+  for (let v = 0; v <= ymax; v += step) { svg.append(sv("line", { x1: ml, x2: W - 10, y1: y(v), y2: y(v), stroke: "var(--line2)" })); const t = sv("text", { x: ml - 6, y: y(v) + 4, "text-anchor": "end" }); t.textContent = ui.unit === "h" ? fmtN(v) : fmt$(v) || "0"; svg.append(t); }
+  months().forEach((m, i) => { if (i % (W < 560 ? 3 : 2)) return; const t = sv("text", { x: x(i), y: H - 6, "text-anchor": "middle" }); t.textContent = mlab(m); svg.append(t); });
+  const line = (arr, col, dash) => { svg.append(sv("path", { d: arr.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" "), fill: "none", stroke: col, "stroke-width": 2.2, "stroke-dasharray": dash })); arr.forEach((v, i) => svg.append(sv("circle", { cx: x(i), cy: y(v), r: 2.6, fill: col }))); };
+  line(wa, "var(--muted)", "5 3"); line(wb, "var(--accent)", null);
+  const tip = h("div", { class: "tip", hidden: true }); const hit = sv("rect", { x: ml, y: mt, width: W - ml - 10, height: H - mt - mb, fill: "transparent" });
+  hit.addEventListener("pointermove", (ev) => { const bb = chart.getBoundingClientRect(); const px = (ev.clientX - bb.left) * (W / bb.width); const i = Math.max(0, Math.min(n - 1, Math.round(((px - ml) / (W - ml - 10)) * (n - 1)))); tip.replaceChildren(h("b", { text: mlong(months()[i]) }), h("br"), `${la}: ${f(wa[i])}`, h("br"), `${lb}: ${f(wb[i])}`); tip.hidden = false; let lx = ev.clientX - bb.left + 12; if (lx + tip.offsetWidth > bb.width) lx = ev.clientX - bb.left - tip.offsetWidth - 12; tip.style.left = Math.max(0, lx) + "px"; tip.style.top = ev.clientY - bb.top + 12 + "px"; });
+  hit.addEventListener("pointerleave", () => (tip.hidden = true)); svg.append(hit); chart.replaceChildren(svg, tip);
+}
+// ---------- OVERVIEW (dashboard on live plan data) ----------
+function renderOverview() {
+  const host = $("v-overview");
+  const ui = S.ui.ov || (S.ui.ov = { cycle: latestEacCycle(), pending: true });
+  const cycles = cycleOpts(); if (!cycles.some(([c]) => c === ui.cycle)) ui.cycle = latestEacCycle();
+  const eacCycles = cycles.map(([c]) => c).filter((c) => c !== "BL");
+  const prev = eacCycles[eacCycles.indexOf(ui.cycle) - 1] || null;
+  const verFor = (pid, cyc) => [...S.V.entries()].find(([, v]) => v.project === pid && v.cycle === cyc && v.kind !== "cr");
+  const inCycle = (cyc) => { const ids = new Set([...S.V.entries()].filter(([, v]) => v.cycle === cyc && v.kind !== "cr").map(([id]) => id)); return allLines().filter((L) => ids.has(L.version) && counts(L.status, ui.pending)); };
+  const lines = inCycle(ui.cycle), prevLines = prev ? inCycle(prev) : [], blLines = inCycle("BL");
+  const tot = (ls) => ls.reduce((a, L) => { const t = lineTotals(L); a.h += t.hrs; a.c += t.total; a.b += t.bill; return a; }, { h: 0, c: 0, b: 0 });
+  const T = tot(lines);
+  const load = loadFor(ui.cycle, ui.pending, null);
+  const overs = [];
+  for (const p of S.M.people) { const a = load.get(p.id); if (!a) continue; a.forEach((x, i) => { const c = capOf(p.id, i); if (c && x > c + 0.5) overs.push({ p, i, x, c, pct: (x / c) * 100 }); }); }
+  const overPeople = new Set(overs.map((o) => o.p.id)).size;
+  const openUnfilled = allLines().filter((L) => unfilled(L) && isOpenV(L.version));
+  const waiting = allLines().filter((L) => L.status === "submitted" && isOpenV(L.version));
+  const margin = T.b ? ((T.b - T.c) / T.b) * 100 : 0;
+  const sel = h("select", { "aria-label": "Plan cycle" }, cycles.map(([v, t]) => h("option", { value: v, text: t }))); sel.value = ui.cycle; sel.addEventListener("change", () => { ui.cycle = sel.value; renderOverview(); });
+  const chk = h("input", { type: "checkbox" }); chk.checked = ui.pending; chk.addEventListener("change", () => { ui.pending = chk.checked; renderOverview(); });
+
+  // team load: named load vs team capacity, plus unfilled demand owned by the team
+  const n = NM(); const teamRows = S.M.teams.map((t) => {
+    const ppl = S.M.people.filter((p) => p.team === t.id);
+    const cap = months().map((_, i) => sum(ppl.map((p) => capOf(p.id, i))));
+    const ld = months().map((_, i) => sum(ppl.map((p) => (load.get(p.id) || [])[i] || 0)));
+    const gen = new Array(n).fill(0); for (const L of lines) if (unfilled(L) && teamOfLine(L) === t.id) L.hours.forEach((x, i) => (gen[i] += Number(x) || 0));
+    return { t, ppl, cap, ld, gen };
+  });
+  const heat = h("table", { class: "list", style: "font-variant-numeric:tabular-nums" },
+    h("thead", {}, h("tr", {}, h("th", { text: "Team" }), months().map((m) => h("th", { class: "num", style: "padding:7px 4px", text: mlab(m) })))),
+    h("tbody", {}, teamRows.flatMap((r) => {
+      const go = () => { S.ui.cap = { cycle: ui.cycle, mgr: r.t.owner, cam: "", cat: "", pending: ui.pending, person: null }; setTab("capacity", true); };
+      const tr1 = h("tr", { class: "pick", tabindex: "0", title: "Open this team in Staff capacity" }, h("td", {}, h("b", { text: r.t.name, style: "font-weight:500" }), h("span", { class: "sub", text: `${r.ppl.length} people, owner ${(I.persona.get(r.t.owner) || {}).name}` })),
+        months().map((_, i) => { const u = r.cap[i] ? (r.ld[i] / r.cap[i]) * 100 : 0; return h("td", { class: "num " + band(u), style: "padding:7px 4px", title: `${r.t.name}, ${mlong(months()[i])}: named people ${fmtN(r.ld[i])} of ${fmtN(r.cap[i])} h (${Math.round(u)}%); unfilled ${fmtN(r.gen[i])} h more`, text: Math.round(u) + "%" }); }));
+      tr1.addEventListener("click", go); tr1.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      const tr2 = h("tr", {}, h("td", { class: "small muted", text: "Unfilled demand, hours" }), months().map((_, i) => h("td", { class: "num small " + (r.gen[i] > 0.5 ? "pos" : "muted"), style: "padding:4px", text: r.gen[i] > 0.5 ? fmtN(r.gen[i]) : "" })));
+      return [tr1, tr2];
+    })));
+
+  // projects
+  const projRows = S.M.projects.map((p) => {
+    const L = lines.filter((x) => x.project === p.id), Lp = prevLines.filter((x) => x.project === p.id), Lb = blLines.filter((x) => x.project === p.id);
+    const t = tot(L), tp = tot(Lp), tb = tot(Lb); const v = verFor(p.id, ui.cycle);
+    const cams = [...new Set(S.M.wbs.filter((w) => w.project === p.id && w.cam).map((w) => (I.persona.get(w.cam) || {}).name))];
+    return { p, t, tp, tb, v, cams, unf: openUnfilled.filter((x) => x.project === p.id).length, wait: waiting.filter((x) => x.project === p.id).length };
+  });
+  const dlt = (a, b) => { if (!b) return h("td", { class: "num muted", text: "—" }); const d = a - b; return h("td", { class: "num " + (d > 0.5 ? "pos" : d < -0.5 ? "neg" : ""), text: `${d > 0 ? "+" : d < 0 ? "−" : ""}${fmtN(Math.abs(d))} (${d >= 0 ? "+" : "−"}${Math.abs(Math.round((d / b) * 100))}%)` }); };
+  const projTable = h("table", { class: "list" },
+    h("thead", {}, h("tr", {}, ["Project", "Hours", prev ? `vs ${mlong(prev)} EAC` : "vs prior EAC", "vs baseline", "Burdened", "Billings", "Margin", "Unfilled roles", "Awaiting approval", "Actuals through"].map((t, i) => h("th", { class: i ? "num" : null, text: t })))),
+    h("tbody", {}, projRows.map((r) => {
+      const mg = r.t.b ? ((r.t.b - r.t.c) / r.t.b) * 100 : 0;
+      const tr = h("tr", { class: "pick", tabindex: "0", title: "Open in Demand planning" }, h("td", {}, h("b", { text: `${r.p.id} ${r.p.name}`, style: "font-weight:500" }), h("span", { class: "sub", text: `${r.p.contract_type}; CAMs ${r.cams.join(", ")}` })),
+        h("td", { class: "num", text: fmtN(r.t.h) }), dlt(r.t.h, r.tp.h), dlt(r.t.h, r.tb.h), h("td", { class: "num", text: fmt$(r.t.c) }), h("td", { class: "num", text: fmt$(r.t.b) }), h("td", { class: "num " + (mg < 8 ? "pos" : ""), text: mg.toFixed(1) + "%" }),
+        h("td", { class: "num", text: r.unf || "—" }), h("td", { class: "num", text: r.wait || "—" }), h("td", { class: "num", text: r.v && r.v[1].actuals_through >= 0 ? mlab(months()[r.v[1].actuals_through]) : "—" }));
+      const go = () => { if (dirtyCount() && S.project !== r.p.id) return toast("Save or undo your grid changes first."); S.project = r.p.id; store.set("rm2-project", S.project); if (r.v) S.ver[r.p.id] = r.v[0]; renderTop(); setTab("plan", true); };
+      tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); }); return tr;
+    })));
+
+  // top overloads (one row per person: worst month)
+  const worst = new Map(); for (const o of overs) { const w = worst.get(o.p.id); if (!w || o.pct > w.pct) worst.set(o.p.id, { ...o, months: overs.filter((x) => x.p.id === o.p.id).length }); }
+  const topOver = [...worst.values()].sort((a, b) => b.pct - a.pct).slice(0, 8);
+  const projsOf = (rid) => [...new Set(lines.filter((L) => L.resource_id === rid).map((L) => L.project))].join(", ");
+  const overTable = h("table", { class: "list" }, h("thead", {}, h("tr", {}, ["Person", "Team", "Projects", "Worst month", "Load", "Months over"].map((t, i) => h("th", { class: i > 3 ? "num" : null, text: t })))),
+    h("tbody", {}, topOver.length ? topOver.map((o) => { const tr = h("tr", { class: "pick", tabindex: "0", title: "Open in Staff capacity" }, h("td", { text: o.p.name }), h("td", { text: (I.team.get(o.p.team) || {}).name }), h("td", { text: projsOf(o.p.id) }), h("td", { text: mlong(months()[o.i]) }), h("td", { class: "num pos", text: `${fmtN(o.x)} of ${fmtN(o.c)} h (${Math.round(o.pct)}%)` }), h("td", { class: "num", text: o.months }));
+      const go = () => { S.ui.cap = { cycle: ui.cycle, mgr: "", cam: "", cat: "", pending: ui.pending, person: o.p.id }; setTab("capacity", true); }; tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); }); return tr; })
+      : h("tr", {}, h("td", { colspan: 6, class: "muted", style: "padding:16px", text: "Nobody is over capacity in this cycle." }))));
+
+  const peakTeam = teamRows.map((r) => { let pk = 0, pi = 0; r.cap.forEach((c, i) => { const u = c ? r.ld[i] / c : 0; if (u > pk) { pk = u; pi = i; } }); return { r, pk, pi }; }).sort((a, b) => b.pk - a.pk)[0];
+  fill(host,
+    h("div", { class: "row" }, h("div", { style: "flex:1;min-width:280px" }, h("h2", { style: "margin:0;font-size:18px;font-weight:600", text: "Resource overview" }),
+      h("p", { class: "summary" }, `In the ${ui.cycle === "BL" ? "baselines" : mlong(ui.cycle) + " EAC"}, `, h("b", { text: overPeople }), ` ${overPeople === 1 ? "person is" : "people are"} over capacity in at least one month, `, h("b", { text: fmtN(openUnfilled.length) }), " roles are still unfilled across open plans, and ", h("b", { text: waiting.length }), ` ${waiting.length === 1 ? "line is" : "lines are"} waiting for approval.` + (peakTeam ? ` ${peakTeam.r.t.name} peaks at ${Math.round(peakTeam.pk * 100)}% of its named capacity in ${mlong(months()[peakTeam.pi])}.` : ""))),
+      h("label", { class: "field" }, "Plan cycle", sel), h("label", { class: "field", style: "flex-direction:row;align-items:center;gap:6px;padding-top:16px" }, chk, "Include pending hours")),
+    h("div", { class: "kpis" }, [["Planned hours", fmtN(T.h)], ["Burdened cost", fmt$(T.c)], ["Billings", fmt$(T.b)], ["Margin", margin.toFixed(1) + "%"], ["People over capacity", `${overPeople} of ${S.M.people.length}`], ["Unfilled roles", fmtN(openUnfilled.length)], ["Awaiting approval", fmtN(waiting.length)]].map(([k, v]) => h("div", { class: "kpi" }, h("span", { text: k }), h("b", { text: v })))),
+    h("h3", { style: "font-size:15px;margin:18px 0 4px;font-weight:600", text: "Team load by month" }),
+    h("p", { class: "summary", style: "margin-bottom:8px", text: "Named people’s planned hours across all projects as a share of each team’s capacity, with the generic demand the team still has to staff underneath. Click a team to see its people." }),
+    h("div", { class: "panel tw" }, heat),
+    h("div", { class: "legend" }, h("span", {}, h("i", { class: "l-ok" }), "80–100%"), h("span", {}, h("i", { class: "l-warn" }), "101–115%"), h("span", {}, h("i", { class: "l-over" }), "over 115%")),
+    h("h3", { style: "font-size:15px;margin:22px 0 8px;font-weight:600", text: "Projects" }),
+    h("div", { class: "panel tw" }, projTable),
+    h("h3", { style: "font-size:15px;margin:22px 0 8px;font-weight:600", text: "Most over-allocated people" }),
+    h("div", { class: "panel tw" }, overTable));
+}
+// ---------- DISCIPLINES ----------
+function renderDisc() {
+  const host = $("v-disc"); const ui = S.ui.disc || (S.ui.disc = { view: "project", aligned: true, q: "", open: new Set(["Aerospace and Defense Programs"]), draft: null, cat: null, catEdit: false, confirmDel: null, confirmReplace: false });
+  const seg = h("div", { class: "seg", role: "group", "aria-label": "Disciplines view" }, [["project", "Project disciplines"], ["catalog", "Enterprise catalog"]].map(([v, t]) => h("button", { "aria-pressed": ui.view === v ? "true" : "false", onclick: () => { ui.view = v; renderDisc(); } }, t)));
+  fill(host, h("div", { class: "row", style: "margin-bottom:10px" }, seg), h("div", { id: "discBody" }));
+  ui.view === "project" ? renderProjDisc($("discBody"), ui) : renderCatalog($("discBody"), ui);
+}
+function renderProjDisc(host, ui) {
+  const pid = S.project; const proj = I.proj.get(pid);
+  if (!ui.draft || ui.draft.pid !== pid) ui.draft = { pid, data: JSON.parse(JSON.stringify(projDisc(pid))), dirty: false };
+  const D = ui.draft.data; const can = !S.readOnly && (persona().role === "admin" || isProjCam(pid));
+  const types = S.CAT.types.filter((t) => !ui.aligned || t.contract_types.includes(proj.contract_type));
+  const cegs = S.M.cegs.filter((c) => !proj.coa || c.coa === proj.coa);
+  const q = ui.q.toLowerCase(); const match = (d) => !q || (d.name + " " + d.code + " " + (D.project_code[d.code] || "")).toLowerCase().includes(q);
+  const enabled = Object.values(D.enabled).filter(Boolean).length, prog = Object.keys(D.progressible).filter((k) => D.progressible[k] && D.enabled[k]).length;
+  const set = (fn) => { fn(); ui.draft.dirty = true; renderDisc(); };
+  const box = (checked, mixed, on, label) => { const c = h("input", { type: "checkbox", "aria-label": label, disabled: !can }); c.checked = checked; c.indeterminate = mixed; c.addEventListener("change", () => on(c.checked)); return c; };
+  const rows = [];
+  for (const t of types) {
+    const tds = t.categories.flatMap((c) => c.disciplines); const on = tds.filter((d) => D.enabled[d.code]).length;
+    rows.push(h("tr", {}, h("td", {}, box(on && on === tds.length, on > 0 && on < tds.length, (v) => set(() => tds.forEach((d) => (D.enabled[d.code] = v))), "Enable all in " + t.name), " ", h("b", { text: t.name })), h("td"), h("td"), h("td"), h("td")));
+    for (const c of t.categories) {
+      const ds = c.disciplines.filter(match); const con = c.disciplines.filter((d) => D.enabled[d.code]).length;
+      if (q && !ds.length) continue;
+      rows.push(h("tr", {}, h("td", { class: "ind1" }, c.disciplines.length ? box(con && con === c.disciplines.length, con > 0 && con < c.disciplines.length, (v) => set(() => c.disciplines.forEach((d) => (D.enabled[d.code] = v))), "Enable all in " + c.name) : null, " ", c.name, c.disciplines.length ? null : h("span", { class: "muted small", text: "  (no disciplines yet)" })), h("td"), h("td"), h("td"), h("td")));
+      for (const d of ds) {
+        const en = !!D.enabled[d.code];
+        const pc = h("input", { type: "text", "aria-label": "Project code for " + d.name, value: D.project_code[d.code] || "", placeholder: d.code, disabled: !can || !en });
+        pc.addEventListener("change", () => set(() => { const v = pc.value.trim(); if (v) D.project_code[d.code] = v; else delete D.project_code[d.code]; }));
+        const cg = h("select", { "aria-label": "Cost element group for " + d.name, disabled: !can || !en }, h("option", { value: "", text: "Not mapped" }), cegs.map((g) => h("option", { value: g.id, text: `${g.id} ${g.name}${proj.coa ? "" : " (" + g.coa + ")"}` }))); cg.value = D.ceg[d.code] || "";
+        cg.addEventListener("change", () => set(() => (D.ceg[d.code] = cg.value)));
+        rows.push(h("tr", {}, h("td", { class: "ind2" }, box(en, false, (v) => set(() => (D.enabled[d.code] = v)), "Enable " + d.name), " ", d.name),
+          h("td", {}, h("span", { class: "tchip", text: d.code })), h("td", {}, box(!!D.progressible[d.code], false, (v) => set(() => (D.progressible[d.code] = v)), "Progressible for " + d.name)), h("td", {}, pc), h("td", {}, cg)));
+        if (!en) rows[rows.length - 1].querySelectorAll("td")[2].firstChild.disabled = true;
+      }
+    }
+  }
+  const qi = h("input", { type: "search", placeholder: "Search disciplines or codes…", value: ui.q, "aria-label": "Search disciplines", style: "min-width:240px" });
+  qi.addEventListener("input", () => { ui.q = qi.value; const p = qi.selectionStart; renderDisc(); const n = $("discBody").querySelector('input[type="search"]'); n.focus(); n.setSelectionRange(p, p); });
+  const alignSeg = h("div", { class: "seg" }, h("button", { "aria-pressed": ui.aligned ? "true" : "false", onclick: () => { ui.aligned = true; renderDisc(); } }, `Aligned to ${proj.contract_type}`), h("button", { "aria-pressed": ui.aligned ? "false" : "true", onclick: () => { ui.aligned = false; renderDisc(); } }, "Show all disciplines"));
+  fill(host,
+    h("div", { class: "row" }, h("div", { style: "flex:1;min-width:280px" }, h("h2", { style: "margin:0;font-size:18px;font-weight:600", text: "Project disciplines" }), h("p", { class: "summary" }, "Pick which disciplines apply to ", h("b", { text: proj.name }), ", mark the ones that are progressible for earned value, optionally override the global code with a project code, and map each to a GL cost element group so planned labor lands on the right accounts in SAP.")),
+      h("div", { class: "kpis", style: "margin:0;grid-template-columns:repeat(2,minmax(110px,1fr))" }, h("div", { class: "kpi" }, h("span", { text: "Enabled" }), h("b", { text: enabled })), h("div", { class: "kpi" }, h("span", { text: "Progressible" }), h("b", { text: prog })))),
+    h("div", { class: "row", style: "margin:10px 0" }, qi, alignSeg, h("span", { class: "spacer" }), can ? h("button", { class: "btn", disabled: !ui.draft.dirty, onclick: () => { ui.draft = null; renderDisc(); } }, "Discard") : null, can ? h("button", { class: "btn primary", disabled: !ui.draft.dirty || S.busy, onclick: () => guarded(async () => { await S.db.doc("projdisc/" + pid).set(D); S.PD.set(pid, JSON.parse(JSON.stringify(D))); ui.draft = null; }, "Project disciplines saved.") }, "Save disciplines") : h("span", { class: "summary", text: "Read-only: switch to a control account manager on this project or the planning administrator to change these." })),
+    proj.coa ? null : h("p", { class: "notice", text: "This project doesn’t have a chart of accounts assigned, so cost element group suggestions cover every chart of accounts in the system. Assign one in the project settings to narrow the list." }),
+    h("div", { class: "panel tw" }, h("table", { class: "list tree" }, h("thead", {}, h("tr", {}, ["Discipline", "Global code", "Progressible", "Project code", "Cost element group (GL)"].map((t) => h("th", { text: t })))), h("tbody", {}, rows))));
+}
+function renderCatalog(host, ui) {
+  if (!ui.cat) ui.cat = JSON.parse(JSON.stringify(S.CAT));
+  const C = ui.cat; const admin = persona().role === "admin" && !S.readOnly; const ed = admin && ui.catEdit;
+  const nT = C.types.length, nC = sum(C.types.map((t) => t.categories.length)), nD = sum(C.types.map((t) => sum(t.categories.map((c) => c.disciplines.length))));
+  const dirty = JSON.stringify(C) !== JSON.stringify(S.CAT);
+  const q = (ui.cq || "").toLowerCase();
+  const rows = [];
+  const inp = (val, on, label, w) => { const i = h("input", { type: "text", value: val || "", "aria-label": label, style: `width:${w || 200}px` }); i.addEventListener("change", () => { on(i.value.trim()); renderDisc(); }); return i; };
+  C.types.forEach((t, ti) => {
+    const open = ui.open.has(t.name) || !!q;
+    rows.push(h("tr", {}, h("td", {}, h("button", { class: "linkbtn", style: "color:var(--ink);width:18px", "aria-label": open ? "Collapse" : "Expand", onclick: () => { open ? ui.open.delete(t.name) : ui.open.add(t.name); renderDisc(); } }, open ? "▾" : "▸"), " ", ed ? inp(t.name, (v) => { if (v) { ui.open.delete(t.name); t.name = v; ui.open.add(v); } }, "Type name", 260) : h("b", { text: t.name })), h("td", {}, h("span", { class: "tchip", text: "TYPE" })), h("td", { class: "small muted", text: t.contract_types.join(", ") }), h("td"),
+      h("td", {}, ed ? h("button", { class: "linkbtn", onclick: () => { t.categories.push({ name: "New category", activity_group: "", disciplines: [] }); ui.open.add(t.name); renderDisc(); } }, "+ Category") : null)));
+    if (!open) return;
+    t.categories.forEach((c, ci) => {
+      const ds = c.disciplines.filter((d) => !q || (d.name + " " + d.code).toLowerCase().includes(q)); if (q && !ds.length) return;
+      rows.push(h("tr", {}, h("td", { class: "ind1" }, ed ? inp(c.name, (v) => v && (c.name = v), "Category name", 260) : c.name), h("td", {}, h("span", { class: "tchip CA", text: "CATEGORY" })), h("td", { class: "small muted" }, ed ? inp(c.activity_group, (v) => (c.activity_group = v), "Activity type group", 80) : c.activity_group ? `S4 activity type group ${c.activity_group}` : ""), h("td"),
+        h("td", {}, ed ? h("button", { class: "linkbtn", onclick: () => { c.disciplines.push({ name: "New discipline", code: "NEW-" + Math.random().toString(36).slice(2, 4).toUpperCase(), class: "LABOR", activity_type: "" }); renderDisc(); } }, "+ Discipline") : null)));
+      ds.forEach((d) => {
+        const di = c.disciplines.indexOf(d); const delKey = `${ti}.${ci}.${di}`;
+        rows.push(h("tr", {}, h("td", { class: "ind2" }, ed ? inp(d.name, (v) => v && (d.name = v), "Discipline name", 260) : d.name), h("td", {}, h("span", { class: "tchip WP", text: d.class })), h("td", {}, ed ? inp(d.code, (v) => v && (d.code = v.toUpperCase()), "Global code", 90) : h("b", { text: d.code, style: "font:600 12px var(--cond)" })),
+          h("td", { class: "small muted" }, ed ? inp(d.activity_type, (v) => (d.activity_type = v), "S4 activity type", 90) : `S4 activity type ${d.activity_type}`),
+          h("td", {}, ed ? (ui.confirmDel === delKey ? [h("button", { class: "btn small warn", onclick: () => { c.disciplines.splice(di, 1); ui.confirmDel = null; renderDisc(); } }, "Delete"), " ", h("button", { class: "linkbtn", onclick: () => { ui.confirmDel = null; renderDisc(); } }, "Keep")] : h("button", { class: "linkbtn", style: "color:var(--bad)", onclick: () => { ui.confirmDel = delKey; renderDisc(); } }, "Delete")) : null)));
+      });
+    });
+  });
+  const fileIn = h("input", { type: "file", accept: ".xlsx,.xls,.csv", hidden: true });
+  let mode = "append";
+  fileIn.addEventListener("change", async () => {
+    const f = fileIn.files[0]; if (!f || !window.XLSX) return;
+    const wb = XLSX.read(await f.arrayBuffer(), { type: "array" }); const rws = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+    const get = (r, ...ks) => { for (const k of Object.keys(r)) if (ks.some((x) => k.toLowerCase().replace(/[^a-z]/g, "").includes(x))) return String(r[k]).trim(); return ""; };
+    const base = mode === "replace" ? { types: [] } : C; let added = 0, bad = 0;
+    for (const r of rws) {
+      const tn = get(r, "type"), cn = get(r, "category"), dn = get(r, "discipline", "name"), code = get(r, "code"), at = get(r, "activity");
+      if (!tn || !cn || !dn || !code) { bad++; continue; }
+      let t = base.types.find((x) => x.name === tn); if (!t) base.types.push((t = { name: tn, contract_types: ["Cost Plus", "T&M", "Federal Program"], categories: [] }));
+      let c = t.categories.find((x) => x.name === cn); if (!c) t.categories.push((c = { name: cn, activity_group: "", disciplines: [] }));
+      const ex = c.disciplines.find((x) => x.code === code.toUpperCase()); if (ex) { ex.name = dn; ex.activity_type = at || ex.activity_type; } else { c.disciplines.push({ name: dn, code: code.toUpperCase(), class: "LABOR", activity_type: at }); added++; }
+    }
+    if (mode === "replace") ui.cat = { ...C, types: base.types };
+    ui.catEdit = true; ui.confirmReplace = false; renderDisc();
+    toast(`${mode === "replace" ? "Replaced the catalog with" : "Appended"} ${added} disciplines from ${f.name}` + (bad ? `; skipped ${bad} rows missing Type, Category, Discipline or Code` : "") + ". Review, then save.");
+  });
+  const ci = h("input", { type: "search", placeholder: "Search disciplines or codes…", value: ui.cq || "", "aria-label": "Search catalog", style: "min-width:240px" });
+  ci.addEventListener("input", () => { ui.cq = ci.value; const p = ci.selectionStart; renderDisc(); const n = $("discBody").querySelector('input[type="search"]'); n.focus(); n.setSelectionRange(p, p); });
+  fill(host,
+    h("div", { class: "row" }, h("div", { style: "flex:1;min-width:280px" }, h("h2", { style: "margin:0;font-size:18px;font-weight:600", text: "Enterprise discipline catalog" }), h("p", { class: "summary", text: "The labor taxonomy used across project resource planning: Discipline type → Category → Discipline. Each discipline carries a global code and maps to the SAP activity type hierarchy from S4. Whether a discipline is progressible is set per project." })),
+      h("div", { class: "kpis", style: "margin:0;grid-template-columns:repeat(3,minmax(100px,1fr))" }, [["Discipline types", nT], ["Categories", nC], ["Disciplines", nD]].map(([k, v]) => h("div", { class: "kpi" }, h("span", { text: k }), h("b", { text: v }))))),
+    h("div", { class: "row", style: "margin:10px 0" }, ci, h("button", { class: "btn small", onclick: () => { C.types.forEach((t) => ui.open.add(t.name)); renderDisc(); } }, "Expand all"), h("button", { class: "btn small", onclick: () => { ui.open.clear(); renderDisc(); } }, "Collapse all"), h("span", { class: "spacer" }),
+      admin ? [h("button", { class: "btn", "aria-pressed": ui.catEdit ? "true" : "false", onclick: () => { ui.catEdit = !ui.catEdit; renderDisc(); } }, ui.catEdit ? "Done editing" : "Edit catalog"),
+        h("button", { class: "btn", onclick: () => { C.types.push({ name: "New type", contract_types: ["Cost Plus", "T&M", "Federal Program"], categories: [] }); ui.open.add("New type"); ui.catEdit = true; renderDisc(); } }, "Add type"),
+        h("button", { class: "btn", onclick: () => { mode = "append"; fileIn.click(); } }, "Append from Excel"),
+        ui.confirmReplace ? [h("button", { class: "btn warn", onclick: () => { mode = "replace"; fileIn.click(); } }, "Choose file to replace catalog"), h("button", { class: "linkbtn", onclick: () => { ui.confirmReplace = false; renderDisc(); } }, "Cancel")] : h("button", { class: "btn", onclick: () => { ui.confirmReplace = true; renderDisc(); } }, "Replace from Excel"),
+        fileIn,
+        h("button", { class: "btn", disabled: !dirty, onclick: () => { ui.cat = null; renderDisc(); } }, "Discard"),
+        h("button", { class: "btn primary", disabled: !dirty || S.busy, onclick: () => guarded(async () => { const codes = C.types.flatMap((t) => t.categories.flatMap((c) => c.disciplines.map((d) => d.code))); if (new Set(codes).size !== codes.length) throw { code: "dup" }; await S.db.doc("catalog/enterprise").set(C); S.CAT = JSON.parse(JSON.stringify(C)); indexCatalog(); ui.cat = null; ui.catEdit = false; }, "Catalog saved.") }, "Save catalog")]
+        : h("span", { class: "summary", text: "Read-only: switch to the planning administrator to edit the catalog." })),
+    ui.confirmReplace ? h("p", { class: "notice bad", text: "Replacing removes every type, category and discipline not in the file. Expect columns named Type, Category, Discipline, Code and Activity type. Nothing is saved until you press Save catalog." }) : null,
+    h("div", { class: "panel tw" }, h("table", { class: "list tree" }, h("thead", {}, h("tr", {}, ["Name", "Level", "Code or contract types", "SAP mapping", ""].map((t) => h("th", { text: t })))), h("tbody", {}, rows))));
+}
+
+// ---------- render loop & boot ----------
+function renderAll() {
+  if (!S.M || !S.CAT) return;
+  $("roleChip").textContent = ROLE[persona().role];
+  $("roNote").hidden = !S.readOnly;
+  const me = persona();
+  const qn = me.role === "manager" ? allLines().filter((L) => isOpenV(L.version) && L.status === "submitted" && approverOf(L) === S.persona).length : me.role === "cam" ? allLines().filter((L) => isOpenV(L.version) && L.status === "rejected" && camOf(L) === S.persona).length : 0;
+  $("bApprove").hidden = !qn; $("bApprove").textContent = qn; $("bApprove").style.background = me.role === "manager" ? "var(--pend)" : "var(--bad)";
+  const an = me.role === "manager" ? allLines().filter((L) => unfilled(L) && L.team_id && approverOf(L) === S.persona).length : 0;
+  $("bAssign").hidden = !an; $("bAssign").textContent = an;
+  try {
+    if (S.tab === "overview") renderOverview(); else if (S.tab === "plan") renderPlan(); else if (S.tab === "assign") renderAssign(); else if (S.tab === "approve") renderApprove(); else if (S.tab === "capacity") renderCapacity(); else if (S.tab === "compare") renderCompare(); else renderDisc();
+  } catch (e) { console.error(e); toast("Something went wrong drawing this view. Reload the page."); }
+}
+let rT; new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(() => { if (S.editing || !S.M || !S.CAT) return; if (S.tab === "plan" && S.sub === "grid") renderPersonPanel(); else if (S.tab === "capacity" || S.tab === "compare" || S.tab === "overview") renderAll(); }, 150); }).observe(document.querySelector(".wrap"));
+
+const t0 = location.hash.slice(1); if (TABS.includes(t0)) S.tab = t0;
+document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab ? "true" : "false"));
+TABS.forEach((v) => ($("v-" + v).hidden = v !== S.tab));
+$("loadNote").hidden = false; $("loadNote").textContent = "Loading plan data…";
+const slow = setTimeout(() => { $("loadNote").textContent = "The plan data can’t be reached yet. It will appear once the connection returns."; }, 10000);
+(async () => {
+  const [db, user, sample, downloads] = await Promise.all([claude.use("db"), claude.use("user"), claude.use("sample"), claude.use("downloads")]);
+  S.sample = sample; S.downloads = downloads;
+  if (!db) { clearTimeout(slow); $("loadNote").textContent = "Plan data isn’t available in this view. Sign in to claude.ai to open it."; return; }
+  S.db = db; S.user = user;
+  if (user) { try { S.uid = await user.id(); const w = await user.can("data.write"); if (w === false) S.readOnly = true; } catch {} }
+  const got = { m: false, c: false, v: false, l: false, p: false };
+  const ready = () => { if (Object.values(got).every(Boolean)) { clearTimeout(slow); $("loadNote").hidden = true; return true; } return false; };
+  const fail = () => { clearTimeout(slow); $("loadNote").hidden = false; $("loadNote").textContent = "The plan data couldn’t be loaded. Reload the page to try again."; };
+  const rerender = () => { if (!ready() || !S.M || !S.CAT) return; if (S.editing) return; renderAll(); };
+  db.doc("ref/master").onSnapshot((snap) => {
+    if (!snap.exists) { if (!snap.metadata.fromCache) { clearTimeout(slow); $("loadNote").hidden = false; $("loadNote").textContent = "No plan data yet. Ask Claude to load the sample data or connect it to PPC."; } return; }
+    S.M = snap.data(); index(); got.m = true;
+    if (!S.persona) { const sp = store.get("rm2-persona"); S.persona = I.persona.has(sp) ? sp : "C01"; const pp = store.get("rm2-project"); S.project = I.proj.has(pp) ? pp : S.M.projects[0].id; }
+    if (S.CAT) { indexCatalog(); renderTop(); } rerender();
+  }, fail);
+  db.doc("catalog/enterprise").onSnapshot((snap) => { if (!snap.exists) return; S.CAT = snap.data(); got.c = true; if (S.M) { indexCatalog(); renderTop(); } rerender(); }, fail);
+  db.collection("versions").onSnapshot((snap) => { S.V = new Map(snap.docs.map((d) => [d.id, d.data()])); got.v = true; rerender(); }, fail);
+  db.collection("projdisc").onSnapshot((snap) => { S.PD = new Map(snap.docs.map((d) => [d.id, d.data()])); got.p = true; rerender(); }, fail);
+  db.collection("plan").onSnapshot((snap) => {
+    const keep = new Map([...S.created].map((id) => [id, S.L.get(id)]));
+    S.L = new Map(snap.docs.map((d) => [d.id, d.data()]));
+    for (const [id, L] of keep) if (L && !S.L.has(id)) S.L.set(id, L);
+    for (const id of [...S.edits.keys()]) if (!S.L.has(id)) S.edits.delete(id);
+    got.l = true; rerender();
+  }, fail);
+})();
+})();
+</script>
+</body></html>
