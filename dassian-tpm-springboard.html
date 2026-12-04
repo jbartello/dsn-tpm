@@ -847,6 +847,46 @@
   .sow-empty { color: var(--text-muted); font-size: 13px; padding: 20px 2px; }
   .sow-count { font-size: 12px; color: var(--text-muted); }
   mark.sow-hit { background: #fff2a8; color: inherit; padding: 0 1px; border-radius: 2px; }
+
+  /* ---- SOW traceability matrix ---- */
+  .sow-viewtab { display: inline-flex; border: 1px solid #cdd8e3; border-radius: 7px; overflow: hidden; margin: 16px 0 6px; }
+  .sow-viewtab button { border: none; background: #fff; color: var(--text); font-family: inherit; font-size: 12px;
+    font-weight: 600; padding: 7px 15px; cursor: pointer; }
+  .sow-viewtab button + button { border-left: 1px solid #cdd8e3; }
+  .sow-viewtab button.on { background: var(--sap-blue); color: #fff; }
+  .sow-mx-sum { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); margin: 10px 0 8px; }
+  .sow-mx-sum b { color: var(--text); }
+  .sow-mx-sum .sow-mx-prog { margin-left: auto; }
+  .sow-mx-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--panel-border); border-radius: 8px; background: #fff; }
+  table.sow-mx { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  table.sow-mx th, table.sow-mx td { border-right: 1px solid #eef1f4; border-bottom: 1px solid #eef1f4; }
+  table.sow-mx thead th { position: sticky; top: 0; z-index: 3; background: #eef3f8; }
+  table.sow-mx thead tr:nth-child(2) th { top: 123px; }
+  table.sow-mx th.wcol { height: 123px; vertical-align: bottom; padding: 5px 0; width: 26px; min-width: 26px; }
+  table.sow-mx th.wcol .lbl { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap;
+    font-size: 11px; font-weight: 600; color: var(--text); }
+  table.sow-mx th.wcol.ca .lbl { color: var(--sap-blue); }
+  table.sow-mx th.ccount { text-align: center; font-weight: 700; color: var(--sap-blue); background: #f4f8fd;
+    font-variant-numeric: tabular-nums; }
+  table.sow-mx th.ccount.zero { color: #c6ccd2; }
+  table.sow-mx .pcol { position: sticky; left: 0; z-index: 2; background: #fff; text-align: left;
+    width: 232px; min-width: 232px; max-width: 232px; padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.sow-mx thead .pcol { z-index: 4; background: #eef3f8; }
+  table.sow-mx .pcol .pn { font-weight: 700; color: var(--sap-blue); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  table.sow-mx .pcol .pt { color: #3a4654; }
+  table.sow-mx th.corner.sub { font-weight: 600; color: var(--text-muted); font-size: 11px; }
+  table.sow-mx td.cell { width: 26px; min-width: 26px; text-align: center; cursor: pointer; }
+  table.sow-mx td.cell:hover { background: #dcebfb; }
+  table.sow-mx td.cell.on { background: #e1f0d4; }
+  table.sow-mx td.cell.on::after { content: '●'; color: var(--good); font-size: 11px; }
+  table.sow-mx td.rcount, table.sow-mx th.rcount { text-align: center; font-weight: 700; color: var(--sap-blue);
+    background: #f7f9fc; font-variant-numeric: tabular-nums; min-width: 32px; }
+  table.sow-mx td.rcount.zero { color: #c6ccd2; }
+  table.sow-mx tbody tr:hover .pcol { background: #f7faff; }
+  .sow-mx-legend { font-size: 11px; color: var(--text-muted); margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .sow-mx-legend .k { display: inline-block; width: 11px; height: 11px; border-radius: 2px; }
+  .sow-mx-legend .k.ca { background: var(--sap-blue); }
+  .sow-mx-legend .k.wp { background: #c6ccd2; }
 </style>
 </head>
 <body>
@@ -5708,6 +5748,9 @@
   let sowFilter = '';
   let sowSort = 'doc';       // 'doc' | 'num'
   let sowPasteOpen = false;
+  let sowView = 'paras';     // 'paras' | 'matrix'
+  let sowCols = 'ca';        // matrix columns: 'ca' | 'wp' | 'both'
+  let sowLink = {};          // sowLink[progId][docName][paraNum] = { wbs:true }  (session only)
   let _pdfjsLoading = null;
 
   // Hierarchical paragraph token only — a bare integer (list item, year) is NOT a heading.
@@ -5974,6 +6017,89 @@
       + '<tbody>' + body + '</tbody></table>';
   }
 
+  /* ---- SOW ↔ WBS traceability (control accounts + work packages) ---- */
+  // Columns = every control account and work package in the current program's WBS.
+  function sowMatrixCols() {
+    const map = bdBuild().map;
+    const ids = Object.keys(map).sort(bdCmp);
+    return ids.filter(w => psIsCA(w) || bdIsLeaf(w))
+      .map(w => ({ wbs: w, desc: (map[w] && (map[w].desc || map[w].projectdescription)) || '', kind: psIsCA(w) ? 'CA' : 'WP' }))
+      .filter(c => sowCols === 'both' || (sowCols === 'ca' ? c.kind === 'CA' : c.kind === 'WP'));
+  }
+  function sowSetCols(v) { sowCols = v; render(); }
+  function sowLinkBucket() { const pid = progId(); sowLink[pid] = sowLink[pid] || {}; return sowLink[pid]; }
+  function sowLinkOf(docName, num) { const b = sowLinkBucket(); return (b[docName] && b[docName][num]) || {}; }
+  function sowLinkToggle(docName, num, wbs) {
+    const b = sowLinkBucket();
+    b[docName] = b[docName] || {}; b[docName][num] = b[docName][num] || {};
+    if (b[docName][num][wbs]) delete b[docName][num][wbs]; else b[docName][num][wbs] = true;
+  }
+  function sowMatrixRows(d) { return sowRowsFor(d); }
+  function sowCell(ri, ci) {
+    const d = sowDocs[sowActive]; if (!d) return;
+    const rows = sowMatrixRows(d), cols = sowMatrixCols();
+    if (!rows[ri] || !cols[ci]) return;
+    sowLinkToggle(d.name, rows[ri].num, cols[ci].wbs);
+    const host = document.getElementById('sowTableHost');
+    if (host) host.innerHTML = sowMatrixHtml(d);
+  }
+  function sowMatrixHtml(d) {
+    if (!d) return '';
+    const rows = sowMatrixRows(d), cols = sowMatrixCols();
+    if (!cols.length) return '<div class="sow-empty">The current program (' + sowEsc(prog().name)
+      + ') has no control accounts or work packages to link to.</div>';
+    const colCount = cols.map(() => 0);
+    let rowsLinked = 0;
+    const rowCounts = rows.map(r => {
+      const links = sowLinkOf(d.name, r.num); let n = 0;
+      cols.forEach((c, ci) => { if (links[c.wbs]) { n++; colCount[ci]++; } });
+      if (n) rowsLinked++; return n;
+    });
+    const colsCovered = colCount.filter(n => n > 0).length;
+    const summary = '<div class="sow-mx-sum">'
+      + '<span><b>' + rowsLinked + '</b> of ' + rows.length + ' SOW paragraphs traced</span>'
+      + '<span><b>' + colsCovered + '</b> of ' + cols.length + ' CAs / WPs covered</span>'
+      + '<span class="sow-mx-prog">Linking to <b>' + sowEsc(prog().name) + '</b> WBS</span></div>';
+    const hdrLabels = cols.map(c =>
+      '<th class="wcol ' + (c.kind === 'CA' ? 'ca' : 'wp') + '" title="' + sowEsc(c.wbs + ' · ' + c.desc) + '">'
+      + '<span class="lbl">' + sowEsc(c.wbs) + '</span></th>').join('');
+    const hdrCounts = cols.map((c, ci) =>
+      '<th class="ccount' + (colCount[ci] ? '' : ' zero') + '">' + (colCount[ci] || '') + '</th>').join('');
+    const body = rows.map((r, ri) => {
+      const links = sowLinkOf(d.name, r.num);
+      const cells = cols.map((c, ci) =>
+        '<td class="cell' + (links[c.wbs] ? ' on' : '') + '" title="' + sowEsc(r.num + '  ↔  ' + c.wbs)
+        + '" onclick="sowCell(' + ri + ',' + ci + ')"></td>').join('');
+      const rc = '<td class="rcount' + (rowCounts[ri] ? '' : ' zero') + '">' + (rowCounts[ri] || '·') + '</td>';
+      return '<tr><th class="pcol" title="' + sowEsc(r.num + ' ' + (r.title || '')) + '">'
+        + '<span class="pn">' + sowEsc(r.num) + '</span><span class="pt">' + sowEsc(r.title || '') + '</span></th>'
+        + cells + rc + '</tr>';
+    }).join('');
+    return summary
+      + '<div class="sow-mx-wrap"><table class="sow-mx"><thead>'
+      + '<tr><th class="pcol corner">SOW&nbsp;¶&nbsp;\\&nbsp;WBS</th>' + hdrLabels + '<th class="rcount corner">∑</th></tr>'
+      + '<tr><th class="pcol corner sub">links&nbsp;→</th>' + hdrCounts + '<th class="rcount corner"></th></tr>'
+      + '</thead><tbody>' + body + '</tbody></table></div>'
+      + '<div class="sow-mx-legend"><span class="k ca"></span>Control account<span class="k wp"></span>Work package'
+      + ' · click a cell to link / unlink · ∑ = links per row, blue row = count per WBS</div>';
+  }
+  function sowExportMatrixCsv() {
+    const d = sowDocs[sowActive]; if (!d) return;
+    const rows = sowMatrixRows(d), cols = sowMatrixCols();
+    const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const out = [['SOW Paragraph', 'Title'].concat(cols.map(c => c.wbs + ' (' + c.kind + ')'))];
+    rows.forEach(r => { const links = sowLinkOf(d.name, r.num);
+      out.push([r.num, r.title].concat(cols.map(c => links[c.wbs] ? 'X' : ''))); });
+    const csv = out.map(r => r.map(esc).join(',')).join('\r\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = d.name.replace(/\.[^.]+$/, '') + ' — SOW-WBS traceability.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function sowSetView(v) { sowView = v; render(); }
+
   function renderSow() {
     let h = '<p class="sow-intro">Load one or more Statement of Work documents. The tool scans each file and '
       + 'pulls out every SOW paragraph number and the work scope that goes with it. Supports PDF and text files '
@@ -6003,16 +6129,36 @@
         + '<button class="x" title="Remove" onclick="sowRemove(' + i + ', event)">×</button></span>').join('') + '</div>';
 
       const d = sowDocs[sowActive];
-      h += '<div class="sow-toolbar">'
-        + '<input class="sow-search" id="sowSearch" placeholder="Filter paragraphs or scope…" '
-        + 'value="' + sowEsc(sowFilter) + '" oninput="sowSetFilter(this.value)">'
-        + '<span class="sow-sort">Order: <select onchange="sowSetSort(this.value)">'
-        + '<option value="doc"' + (sowSort === 'doc' ? ' selected' : '') + '>Document order</option>'
-        + '<option value="num"' + (sowSort === 'num' ? ' selected' : '') + '>Paragraph number</option>'
-        + '</select></span>'
-        + '<button class="sow-btn ghost" onclick="sowExportCsv()">Export CSV</button>'
+      h += '<div class="sow-viewtab">'
+        + '<button class="' + (sowView === 'paras' ? 'on' : '') + '" onclick="sowSetView(\'paras\')">Extracted paragraphs</button>'
+        + '<button class="' + (sowView === 'matrix' ? 'on' : '') + '" onclick="sowSetView(\'matrix\')">Traceability matrix</button>'
         + '</div>';
-      h += '<div id="sowTableHost">' + sowTableHtml(d) + '</div>';
+      if (sowView === 'matrix') {
+        h += '<div class="sow-toolbar">'
+          + '<span class="sow-sort">Columns: <select onchange="sowSetCols(this.value)">'
+          + '<option value="ca"' + (sowCols === 'ca' ? ' selected' : '') + '>Control accounts</option>'
+          + '<option value="wp"' + (sowCols === 'wp' ? ' selected' : '') + '>Work packages</option>'
+          + '<option value="both"' + (sowCols === 'both' ? ' selected' : '') + '>Both</option>'
+          + '</select></span>'
+          + '<span class="sow-sort">Order: <select onchange="sowSetSort(this.value)">'
+          + '<option value="doc"' + (sowSort === 'doc' ? ' selected' : '') + '>Document order</option>'
+          + '<option value="num"' + (sowSort === 'num' ? ' selected' : '') + '>Paragraph number</option>'
+          + '</select></span>'
+          + '<button class="sow-btn ghost" onclick="sowExportMatrixCsv()">Export matrix CSV</button>'
+          + '</div>';
+        h += '<div id="sowTableHost">' + sowMatrixHtml(d) + '</div>';
+      } else {
+        h += '<div class="sow-toolbar">'
+          + '<input class="sow-search" id="sowSearch" placeholder="Filter paragraphs or scope…" '
+          + 'value="' + sowEsc(sowFilter) + '" oninput="sowSetFilter(this.value)">'
+          + '<span class="sow-sort">Order: <select onchange="sowSetSort(this.value)">'
+          + '<option value="doc"' + (sowSort === 'doc' ? ' selected' : '') + '>Document order</option>'
+          + '<option value="num"' + (sowSort === 'num' ? ' selected' : '') + '>Paragraph number</option>'
+          + '</select></span>'
+          + '<button class="sow-btn ghost" onclick="sowExportCsv()">Export CSV</button>'
+          + '</div>';
+        h += '<div id="sowTableHost">' + sowTableHtml(d) + '</div>';
+      }
     }
     return h;
   }
