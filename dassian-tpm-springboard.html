@@ -745,6 +745,30 @@
   select.ev-sel { font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 4px 6px; }
   .ev-chk { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
   input.ev-pc:focus, select.ev-msel:focus, select.ev-sel:focus { outline: none; border-color: var(--sap-blue); box-shadow: 0 0 0 2px #d6e6f8; }
+  /* Earned Value Workbook (Earned Standards breakdown) */
+  td.ev-wbk { white-space: nowrap; }
+  .ev-wbk-lbl { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); cursor: pointer; }
+  tr.wb-row > td { background: #f4f8fd !important; padding: 0 !important; }
+  .wb-wrap { margin: 2px 10px 12px 34px; border: 1px solid #cfe0f2; border-radius: 8px; background: #fff; padding: 12px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .wb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 10px; }
+  .wb-title { font-weight: 700; color: var(--sap-blue); font-size: 13px; }
+  .wb-bac, .wb-tot { font-size: 12px; color: var(--text); }
+  .wb-tot strong { color: var(--sap-blue); }
+  .wb-sub { color: var(--text-muted); font-weight: 400; }
+  table.wb-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.wb-tbl th { text-align: left; font-weight: 700; background: #fafafa; padding: 6px 10px; border-bottom: 1px solid #e6e6e6; }
+  table.wb-tbl th.num, table.wb-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.wb-tbl td { padding: 4px 10px; border-bottom: 1px solid #f0f0f0; }
+  table.wb-tbl tfoot td { font-weight: 700; border-top: 2px solid #e0e0e0; background: #fafcff; }
+  input.wb-name { width: 180px; font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 3px 6px; }
+  input.wb-wt, input.wb-pc { width: 56px; text-align: right; font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 3px 6px; }
+  input.wb-name:focus, input.wb-wt:focus, input.wb-pc:focus { outline: none; border-color: var(--sap-blue); box-shadow: 0 0 0 2px #d6e6f8; }
+  button.wb-add { margin-top: 10px; font-family: inherit; font-size: 12px; color: var(--sap-blue); background: #eef5fd; border: 1px solid #cfe0f2; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button.wb-add:hover { background: #e2eefb; }
+  button.wb-x { font-family: inherit; font-size: 13px; color: var(--bad); background: none; border: none; cursor: pointer; padding: 2px 6px; }
+  .wb-note { font-size: 12px; margin-top: 8px; }
+  .wb-warn { color: var(--bad); }
+  td.wb-del { text-align: center; }
   .ps-clearbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff8e6; border: 1px solid #f4d77a; border-radius: 6px; padding: 9px 12px; margin-bottom: 14px; }
   .ps-clearnote { font-size: 12px; color: #7a5c00; }
   /* Project Setup: variance threshold matrix */
@@ -905,7 +929,7 @@
     window.WBS_DICT = d.WBS_DICT; window.CAP_TP = d.CAP_TP; window.CAP_SUMMARY = d.CAP_SUMMARY;
     window.RAM_DICT = d.RAM_DICT; window.TRIPWIRE = d.TRIPWIRE; window.CONTROL_LOG = d.CONTROL_LOG;
     // invalidate per-program caches/state so screens rebuild for this program
-    _bdTree = null; psData = null; schedData = null;
+    _bdTree = null; psData = null; schedData = null; evWb = {};
     bdEdits = {}; bdAdded = {}; bdDates = {};
     bdState.sel = ''; bdState.expanded = {}; bdState._init = false;
     psState.sel = ''; psState.expanded = {}; psState._init = false;
@@ -2640,6 +2664,10 @@
   // Per-period status: evPeriodState[periodId] = 'locked' | 'finalized' (absent = open).
   // Locked = no edits until unlocked; Finalized = permanently closed for that period.
   let evPeriodState = {};
+  // Earned Value Workbook state, per work package (EST only):
+  //   evWb[wp] = { on: bool, rows: [{ name, weight(%), pc(%) }] }
+  // Reset per program in applyProgramData.
+  let evWb = {};
   function evLockState() { return evPeriodState[pvState.period] || 'open'; }
   function evLocked() { return evLockState() !== 'open'; }   // no entries allowed
   function evToggleLock() {
@@ -2687,7 +2715,13 @@
   // Budget-weighted roll-up for any node: sum descendant WP tasks.
   function evNode(wbs) {
     let bac = 0, bcwp = 0;
-    bdLeaves(wbs).forEach(wp => schedTasks(wp).forEach(t => { bac += taskBAC(t); bcwp += taskBCWP(wp, t); }));
+    bdLeaves(wbs).forEach(wp => {
+      if (wbOn(wp)) {                                   // workbook drives this WP's %C
+        const d = wpBacDollars(wp); bac += d; bcwp += wbTotalPC(wp) / 100 * d;
+      } else {
+        schedTasks(wp).forEach(t => { bac += taskBAC(t); bcwp += taskBCWP(wp, t); });
+      }
+    });
     return { bac: bac, bcwp: bcwp, pc: bac ? bcwp / bac * 100 : 0 };
   }
   function evSetMethod(wp, id, val) { if (evLocked()) { tpmToast('Period is ' + evLockState() + ' — unlock to edit'); return; } const t = schedTask(wp, id); if (t) { t.evm = val; evRender(); } }
@@ -2699,7 +2733,10 @@
     const out = [], rec = (wbs, depth) => {
       const n = bdBuild().map[wbs]; out.push({ kind: 'wbs', wbs, depth, node: n });
       if (n.children.length) { if (evState.expanded[wbs]) n.children.forEach(k => rec(k, depth + 1)); }
-      else if (evState.expanded[wbs]) schedTasks(wbs).forEach(t => out.push({ kind: 'task', wbs, depth: depth + 1, task: t }));
+      else if (evState.expanded[wbs]) {
+        if (wbOn(wbs)) out.push({ kind: 'wb', wbs: wbs, depth: depth + 1 });
+        else schedTasks(wbs).forEach(t => out.push({ kind: 'task', wbs, depth: depth + 1, task: t }));
+      }
     };
     bdBuild().roots.forEach(r => rec(r, 0));
     return out;
@@ -2713,6 +2750,81 @@
       return `<select class="ev-sel"${dis} onchange="evSetPC('${wp}','${t.id}',this.value)"><option value="0"${pc < mid ? ' selected' : ''}>0%</option><option value="${mid}"${(pc >= mid && pc < 100) ? ' selected' : ''}>${mid}%</option><option value="100"${pc >= 100 ? ' selected' : ''}>100%</option></select>`;
     }
     return `<input class="ev-pc" type="number" min="0" max="100" value="${Math.round(pc)}"${dis} onchange="evSetPC('${wp}','${t.id}',this.value)">`;
+  }
+  // ---- Earned Value Workbook (Earned Standards breakdown) -------------------
+  // For an EST work package: break the WP into weighted sub-tasks. Task hours =
+  // weight × BAC hours; earned hours = %C × task hours; the WP %C = Σ earned ÷
+  // Σ task hours. BAC hours are pulled from the baseline (labor $ ÷ hourly rate).
+  function evIsEST(method) { return method === 'Earned Standards (EST)'; }
+  // Baseline labor hours for a WP = Σ over labor resources of ($ ÷ hourly rate).
+  function evBacHours(wp) {
+    const byRes = bdRollupByResource(wp); let h = 0;
+    Object.keys(byRes).forEach(rid => {
+      const r = BD_RATE[rid];
+      if (r && r.cls === 'labor' && r.rate) {
+        let d = 0; (byRes[rid] || []).forEach(v => d += (v || 0));
+        h += d / r.rate;
+      }
+    });
+    return Math.round(h);
+  }
+  function wpBacDollars(wp) { let s = 0; schedTasks(wp).forEach(t => s += taskBAC(t)); return s; }
+  function wbGet(wp) {
+    if (!evWb[wp]) evWb[wp] = { on: false, rows: [{ name: 'Task 1', weight: 100, pc: 0 }] };
+    if (!evWb[wp].rows || !evWb[wp].rows.length) evWb[wp].rows = [{ name: 'Task 1', weight: 100, pc: 0 }];
+    return evWb[wp];
+  }
+  function wbOn(wp) { return !!(evWb[wp] && evWb[wp].on) && evIsEST(evMethodOf(wp)); }
+  // WP % complete from the workbook = Σ earned ÷ Σ task hours = Σ(w·pc) ÷ Σ(w).
+  function wbTotalPC(wp) {
+    let w = 0, e = 0;
+    wbGet(wp).rows.forEach(r => { const wt = (+r.weight || 0); w += wt; e += wt * (+r.pc || 0) / 100; });
+    return w ? e / w * 100 : 0;
+  }
+  function wbToggle(wp, checked) {
+    if (evLocked()) { tpmToast('Period is ' + evLockState() + ' — unlock to edit'); evRender(); return; }
+    wbGet(wp).on = !!checked;
+    if (checked) evState.expanded[wp] = true;   // reveal the workbook
+    evRender();
+  }
+  function wbEditGuard() { if (evLocked()) { tpmToast('Period is ' + evLockState() + ' — unlock to edit'); return true; } return false; }
+  function wbSetName(wp, i, v) { if (wbEditGuard()) return; const r = wbGet(wp).rows[i]; if (r) r.name = v; }
+  function wbSetWeight(wp, i, v) { if (wbEditGuard()) return; const r = wbGet(wp).rows[i]; if (r) { r.weight = Math.max(0, parseFloat(v) || 0); evRender(); } }
+  function wbSetPC(wp, i, v) { if (wbEditGuard()) return; const r = wbGet(wp).rows[i]; if (r) { r.pc = Math.max(0, Math.min(100, parseFloat(v) || 0)); evRender(); } }
+  function wbAddRow(wp) { if (wbEditGuard()) return; wbGet(wp).rows.push({ name: 'New task', weight: 0, pc: 0 }); evRender(); }
+  function wbDelRow(wp, i) { if (wbEditGuard()) return; const rs = wbGet(wp).rows; if (rs.length > 1) rs.splice(i, 1); evRender(); }
+  function wbPanelHtml(wp) {
+    const bac = evBacHours(wp), wbk = wbGet(wp), locked = evLocked(), dis = locked ? ' disabled' : '';
+    let totTH = 0, totEH = 0, totW = 0;
+    const body = wbk.rows.map((r, i) => {
+      const wt = (+r.weight || 0), pc = (+r.pc || 0), th = wt / 100 * bac, eh = pc / 100 * th;
+      totTH += th; totEH += eh; totW += wt;
+      return `<tr>
+        <td><input class="wb-name" type="text" value="${_xml(r.name || '')}"${dis} onchange="wbSetName('${wp}',${i},this.value)"></td>
+        <td class="num"><input class="wb-wt" type="number" min="0" max="100" step="1" value="${wt}"${dis} onchange="wbSetWeight('${wp}',${i},this.value)">%</td>
+        <td class="num">${th.toFixed(0)}</td>
+        <td class="num"><input class="wb-pc" type="number" min="0" max="100" step="1" value="${pc}"${dis} onchange="wbSetPC('${wp}',${i},this.value)">%</td>
+        <td class="num">${eh.toFixed(1)}</td>
+        <td class="wb-del">${locked ? '' : `<button class="wb-x" title="Remove task" onclick="wbDelRow('${wp}',${i})">✕</button>`}</td>
+      </tr>`;
+    }).join('');
+    const tot = wbTotalPC(wp), wOff = Math.abs(totW - 100) > 0.01;
+    return `<tr class="wb-row"><td colspan="6">
+      <div class="wb-wrap">
+        <div class="wb-head">
+          <span class="wb-title">📒 Earned Value Workbook — ${_xml(wp)}</span>
+          <span class="wb-bac">BAC Hours (baseline): <strong>${bac.toLocaleString()}</strong></span>
+          <span class="wb-tot">Total %C: <strong>${tot.toFixed(1)}%</strong> <span class="wb-sub">(${totEH.toFixed(1)} earned ÷ ${totTH.toFixed(0)} task hrs)</span></span>
+        </div>
+        <table class="wb-tbl">
+          <thead><tr><th>Task List</th><th class="num">Weight</th><th class="num">Task Hours</th><th class="num">% Complete</th><th class="num">Earned Hours</th><th></th></tr></thead>
+          <tbody>${body}</tbody>
+          <tfoot><tr><td>Total</td><td class="num ${wOff ? 'wb-warn' : ''}">${totW.toFixed(0)}%</td><td class="num">${totTH.toFixed(0)}</td><td class="num">—</td><td class="num">${totEH.toFixed(1)}</td><td></td></tr></tfoot>
+        </table>
+        ${wOff ? `<div class="wb-note wb-warn">⚠ Weights total ${totW.toFixed(0)}% — they should sum to 100% so task hours reconcile to BAC hours.</div>` : ''}
+        ${locked ? '' : `<button class="wb-add" onclick="wbAddRow('${wp}')">＋ Add task</button>`}
+      </div>
+    </td></tr>`;
   }
   function renderEvStatus(p) {
     if (!p.projects.includes('JTB001')) {
@@ -2728,17 +2840,21 @@
     const dd = `<span class="ev-dd">Data date: <select onchange="evSetPeriod(this.value)">${PERIODS.map(pd => `<option value="${pd.id}"${pd.id === pvState.period ? ' selected' : ''}>${pd.label}</option>`).join('')}</select></span>`;
     const locked = evLocked(), state = evLockState();
     const rows = evRows().map(r => {
+      if (r.kind === 'wb') { return wbPanelHtml(r.wbs); }
       if (r.kind === 'task') {
         const wp = r.wbs, t = r.task, method = taskEvm(wp, t), bac = taskBAC(t), pc = taskPC(wp, t), bcwp = pc / 100 * bac;
         const msel = `<select class="ev-msel"${locked ? ' disabled' : ''} onchange="evSetMethod('${wp}','${t.id}',this.value)">${PS_EV_METHODS.map(m => `<option${m === method ? ' selected' : ''}>${_xml(m)}</option>`).join('')}</select>`;
-        return `<tr class="ev-task"><td class="ev-name" style="padding-left:${8 + r.depth * 16}px">${_xml(t.id)} · ${_xml(t.name)}</td><td>${msel}</td><td class="num">${bdUsd(bac)}</td><td class="num">${evPcCell(wp, t, method, pc, locked)}</td><td class="num">${bdUsd(bcwp)}</td></tr>`;
+        return `<tr class="ev-task"><td class="ev-name" style="padding-left:${8 + r.depth * 16}px">${_xml(t.id)} · ${_xml(t.name)}</td><td>${msel}</td><td class="ev-wbk"></td><td class="num">${bdUsd(bac)}</td><td class="num">${evPcCell(wp, t, method, pc, locked)}</td><td class="num">${bdUsd(bcwp)}</td></tr>`;
       }
       const isWP = bdIsLeaf(r.wbs), roll = evNode(r.wbs);
       const hasKids = r.node.children.length > 0 || (isWP && schedTasks(r.wbs).length > 0);
       const open = !!evState.expanded[r.wbs];
       const caret = hasKids ? `<span class="bd-caret" onclick="evToggle('${r.wbs}')">${open ? '▾' : '▸'}</span>` : '<span class="bd-caret"></span>';
       const methodCol = isWP ? `<span class="ev-wpm${isLOE(evMethodOf(r.wbs)) ? ' ev-loe' : ''}">${_xml(evMethodOf(r.wbs))}</span>` : '';
-      return `<tr class="ev-wbs${isWP ? ' ev-wp' : ''}"><td class="ev-name" style="padding-left:${8 + r.depth * 16}px">${caret}<span class="ev-wid">${_xml(r.wbs)}</span> · ${_xml(r.node.desc || '')}</td><td>${methodCol}</td><td class="num">${roll.bac ? bdUsd(roll.bac) : '—'}</td><td class="num">${roll.pc.toFixed(0)}%</td><td class="num">${roll.bcwp ? bdUsd(roll.bcwp) : '—'}</td></tr>`;
+      const wbCell = (isWP && evIsEST(evMethodOf(r.wbs)))
+        ? `<td class="ev-wbk"><label class="ev-wbk-lbl" title="Earned Value workbook (Earned Standards)"><input type="checkbox" ${wbOn(r.wbs) ? 'checked' : ''}${locked ? ' disabled' : ''} onchange="wbToggle('${r.wbs}',this.checked)"> Workbook</label></td>`
+        : `<td class="ev-wbk"></td>`;
+      return `<tr class="ev-wbs${isWP ? ' ev-wp' : ''}"><td class="ev-name" style="padding-left:${8 + r.depth * 16}px">${caret}<span class="ev-wid">${_xml(r.wbs)}</span> · ${_xml(r.node.desc || '')}</td><td>${methodCol}</td>${wbCell}<td class="num">${roll.bac ? bdUsd(roll.bac) : '—'}</td><td class="num">${roll.pc.toFixed(0)}%</td><td class="num">${roll.bcwp ? bdUsd(roll.bcwp) : '—'}</td></tr>`;
     }).join('');
     const stateLabel = { open: 'Open', locked: 'Locked', finalized: 'Finalized' }[state];
     const lockBar = `
@@ -2749,7 +2865,7 @@
         <span class="ev-lock-note">${state === 'finalized' ? 'Entries are permanently closed for this period.' : state === 'locked' ? 'Entries are frozen — unlock to make changes.' : 'Entries are open for this period.'}</span>
       </div>`;
     return `
-      <p class="module-intro">Earned Value Status for <strong>${_xml(p.name)}</strong> — project JTB001. Set each task's EV method &amp; % complete; the work package %C rolls up budget-weighted (BCWP ÷ BAC). LOE is time-based from the data date. ${dd}</p>
+      <p class="module-intro">Earned Value Status for <strong>${_xml(p.name)}</strong> — project JTB001. Set each task's EV method &amp; % complete; the work package %C rolls up budget-weighted (BCWP ÷ BAC). LOE is time-based from the data date. EST work packages can tick <strong>EV Workbook</strong> to status via a weighted Earned-Standards task list. ${dd}</p>
       ${lockBar}
       <div class="tile-grid" style="margin-bottom:18px">
         ${tile('Budget at Complete', bdUsd(tot.bac), 'Σ task BAC')}
@@ -2759,7 +2875,7 @@
       </div>
       <div class="card"><div class="card-head"><span class="ch-title">WBS · Work Packages · Tasks</span></div>
         <div class="card-body" style="padding:0"><div class="ev-wrap"><table class="ev-tbl">
-          <thead><tr><th>WBS / Task</th><th>EV Method</th><th class="num">BAC</th><th class="num">% Complete</th><th class="num">BCWP</th></tr></thead>
+          <thead><tr><th>WBS / Task</th><th>EV Method</th><th>EV Workbook</th><th class="num">BAC</th><th class="num">% Complete</th><th class="num">BCWP</th></tr></thead>
           <tbody>${rows}</tbody></table></div></div></div>`;
   }
   /* ===================== Project Setup (/DSN/PPCN) =====================
