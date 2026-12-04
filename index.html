@@ -114,7 +114,7 @@
            the Variance Analysis Report, and Artifacts &amp; Reports. Switch between the Demo and MFG programs.</p>
         <span class="open">Open the prototype &rsaquo;</span>
       </a>
-      <a class="card" id="ui5Card" href="http://localhost:8099/index.html" target="_blank" rel="noopener">
+      <a class="card" id="ui5Card" href="https://jubilant-zebra-97prpv9vpwj937j5-8099.app.github.dev/index.html" target="_blank" rel="noopener">
         <div class="ic">&#129513;</div>
         <h2>Program Springboard &mdash; SAP Fiori (UI5)</h2>
         <p>The same application rebuilt as a native <strong>SAP Fiori&nbsp;elements / UI5</strong> app
@@ -194,14 +194,22 @@
     </footer>
   </div>
   <script>
-    // Point the UI5 card at the SAME host that served this page, on port 8099,
-    // so teammates opening this page over the network reach the UI5 dev server
-    // on this machine (not their own localhost). Falls back to the written href.
+    // Decide where the UI5 card points based on how this page is being viewed:
+    //  - Local/LAN (localhost or a private 10./172.16-31./192.168. address):
+    //    reach the UI5 dev server on this same machine, port 8099.
+    //  - Anywhere else (e.g. GitHub Pages): use the hosted Codespaces app URL
+    //    written in the href above. The Codespace must be running for it to load.
     (function () {
       var c = document.getElementById('ui5Card');
-      if (c && location.hostname) {
-        c.href = location.protocol + '//' + location.hostname + ':8099/index.html';
+      if (!c) { return; }
+      var h = location.hostname;
+      var isLocal = h === 'localhost' || h === '127.0.0.1' ||
+        /^192\.168\./.test(h) || /^10\./.test(h) ||
+        /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(h);
+      if (isLocal) {
+        c.href = location.protocol + '//' + h + ':8099/index.html';
       }
+      // else: keep the hosted Codespaces URL from the href attribute.
     })();
   </script>
 </body>
