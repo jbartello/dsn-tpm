@@ -4,6 +4,30 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dassian Total Program Management (TPM)</title>
+<meta name="claude:search" content="Dassian Total Program Management (TPM) is an interactive SAP Fiori-style prototype for aerospace & defense program controls: WBS dictionary, responsibility assignment (RAM), cost account plan, earned value status and an earned-value workbook, variance analysis, EAC, baseline change control, a SOW Library that parses statements of work, and a SOW-to-work-package traceability matrix. Users pick modules from a left nav and view or edit demo program data in tables and charts. It resembles an SAP Fiori launchpad app.">
+<script>
+/* Portability shims so this single-file prototype also works inside a sandboxed
+   web host (e.g. a Claude artifact) where script-initiated downloads and
+   window.confirm are blocked. No effect when run locally or in a codespace. */
+(function () {
+  function canDownload() {
+    var h = location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.github\.dev$/.test(h);
+  }
+  var _click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.hasAttribute('download') && !canDownload()) {
+      try { (window.tpmToast || function () {})('Export runs in the local app — this shared web view is view-only for downloads.'); } catch (e) {}
+      return;
+    }
+    return _click.apply(this, arguments);
+  };
+  if (!canDownload()) {
+    // confirm() is refused in the sandboxed web view; proceed (state is in-session only).
+    window.confirm = function () { return true; };
+  }
+})();
+</script>
 <style>
   :root {
     --sap-blue: #0a6ed1;
