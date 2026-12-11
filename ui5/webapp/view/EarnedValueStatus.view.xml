@@ -1,0 +1,22 @@
+<mvc:View
+  controllerName="dassian.tpm.ui5.controller.EarnedValueStatus"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  displayBlock="true">
+  <Page id="evPage" title="Earned Value Status" class="sapUiResponsiveContentPadding">
+    <content>
+      <VBox class="sapUiMediumMargin">
+        <HBox wrap="Wrap" alignItems="End" class="pvFilterBar sapUiSmallMarginBottom">
+          <VBox class="pvFilterField"><Label text="Program" class="mcStatLbl"/>
+            <Select selectedKey="{ui>/program}" change=".onProgramChange" width="11rem">
+              <core:Item key="DEMO" text="Demo"/>
+              <core:Item key="MFG" text="MFG Program"/>
+            </Select>
+          </VBox>
+        </HBox>
+        <core:HTML id="evHtml" content="&lt;div class=&quot;evHost&quot;&gt;&lt;/div&gt;"/>
+      </VBox>
+    </content>
+  </Page>
+</mvc:View>

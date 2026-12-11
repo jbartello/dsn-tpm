@@ -26,6 +26,7 @@
           <tnt:NavigationListItem text="Project Analytics" icon="sap-icon://line-chart" key="Analytics"/>
           <tnt:NavigationListItem text="Risk Information" icon="sap-icon://alert" key="RiskInfo"/>
           <tnt:NavigationListItem text="Master Schedule" icon="sap-icon://gantt-bars" key="MasterSchedule"/>
+          <tnt:NavigationListItem text="Earned Value Status" icon="sap-icon://trend-up" key="EarnedValueStatus"/>
           <tnt:NavigationListItem text="Variance Analysis" icon="sap-icon://status-critical" key="VAR"/>
           <tnt:NavigationListItem text="Project EAC" icon="sap-icon://money-bills" key="EAC"/>
           <tnt:NavigationListItem text="Baseline Change" icon="sap-icon://request" key="BaselineChangesList"/>

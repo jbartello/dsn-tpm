@@ -140,6 +140,11 @@
           "target": "TargetMasterSchedule"
         },
         {
+          "pattern": "EarnedValueStatus",
+          "name": "EarnedValueStatus",
+          "target": "TargetEarnedValueStatus"
+        },
+        {
           "pattern": "VAR",
           "name": "VAR",
           "target": "TargetVAR"
@@ -206,6 +211,13 @@
           "type": "View",
           "id": "MasterSchedule",
           "name": "dassian.tpm.ui5.view.MasterSchedule",
+          "viewType": "XML",
+          "controlAggregation": "pages"
+        },
+        "TargetEarnedValueStatus": {
+          "type": "View",
+          "id": "EarnedValueStatus",
+          "name": "dassian.tpm.ui5.view.EarnedValueStatus",
           "viewType": "XML",
           "controlAggregation": "pages"
         },

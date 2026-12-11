@@ -245,3 +245,86 @@ table.s14-tbl td.s14-note { color: #6a6d70; white-space: normal; max-width: 24re
 .s14-pass { background: #e8f5ec; color: #107e3e; }
 .s14-fail { background: #fdecec; color: #bb0000; }
 .s14-na { background: #f0f1f2; color: #6a6d70; }
+
+/* ===================== Earned Value Status (ported from HTML prototype) =====================
+   Scoped under .evHost so the ported markup keeps its look without touching UI5 controls. */
+.evHost {
+  --sap-blue: #0a6ed1; --sap-blue-dark: #085caf; --text: #32363a; --text-muted: #6a6d70;
+  --panel-border: #d9d9d9; --good: #107e3e; --warn: #e9730c; --bad: #bb0000;
+  font-family: "72", "72full", Arial, Helvetica, sans-serif; color: var(--text); font-size: 14px;
+}
+.evHost .module-intro { color: var(--text-muted); margin: 0 0 18px; font-size: 14px; }
+.evHost .placeholder-note { background: #fff8e6; border: 1px solid #f4d77a; color: #7a5c00; border-radius: 6px; padding: 10px 14px; font-size: 13px; margin-bottom: 18px; }
+.evHost .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.evHost .tile { background: #fff; border: 1px solid var(--panel-border); border-radius: 8px; padding: 16px 18px; min-height: 110px; display: flex; flex-direction: column; }
+.evHost .tile .t-label { font-size: 13px; color: var(--text-muted); }
+.evHost .tile .t-value { font-size: 28px; font-weight: 300; margin: 8px 0 4px; }
+.evHost .tile .t-sub { font-size: 12px; color: var(--text-muted); margin-top: auto; }
+.evHost .card { background: #fff; border: 1px solid var(--panel-border); border-radius: 8px; padding: 0; margin-bottom: 18px; overflow: hidden; }
+.evHost .card .card-head { display: flex; align-items: center; padding: 12px 18px; border-bottom: 1px solid #ededed; font-size: 15px; }
+.evHost .card .card-head .ch-title { flex: 1; }
+.evHost .card .card-body { padding: 16px 18px; }
+.evHost .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--sap-blue); color: var(--sap-blue); background: #fff; border-radius: 4px; padding: 6px 14px; font-size: 13px; font-family: inherit; cursor: pointer; text-decoration: none; }
+.evHost .btn:hover { background: #eaf2fb; }
+.evHost .btn:disabled { opacity: .5; cursor: default; }
+.evHost .bd-caret { display: inline-block; width: 14px; text-align: center; color: #5b738b; font-size: 10px; cursor: pointer; user-select: none; }
+.evHost .num { text-align: right; font-variant-numeric: tabular-nums; }
+.evHost .ev-lockbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; border: 1px solid var(--panel-border); border-radius: 8px; background: #fafafa; }
+.evHost .ev-state { font-weight: 700; font-size: 13px; padding: 3px 12px; border-radius: 12px; }
+.evHost .ev-state-open { background: #e3f4ea; color: var(--good); }
+.evHost .ev-state-locked { background: #fcefe3; color: var(--warn); }
+.evHost .ev-state-finalized { background: #eef0f2; color: var(--text-muted); }
+.evHost .ev-lock-note { font-size: 12px; color: var(--text-muted); margin-left: auto; }
+.evHost .ev-dd { margin-left: 12px; font-size: 13px; color: var(--text-muted); }
+.evHost .ev-dd select { font-family: inherit; font-size: 13px; border: 1px solid #c4c4c4; border-radius: 4px; padding: 3px 6px; margin-left: 4px; }
+.evHost .ev-wrap { overflow-x: auto; }
+.evHost table.ev-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.evHost table.ev-tbl th { text-align: left; font-weight: 700; color: var(--text); background: #fafafa; padding: 9px 12px; border-bottom: 1px solid var(--panel-border); position: sticky; top: 0; }
+.evHost table.ev-tbl th.num, .evHost table.ev-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.evHost table.ev-tbl td { padding: 5px 12px; border-bottom: 1px solid #f0f0f0; }
+.evHost table.ev-tbl td.ev-name { white-space: nowrap; }
+.evHost table.ev-tbl tr.ev-wbs td { background: #fff; }
+.evHost table.ev-tbl tr.ev-wbs.ev-wp td { background: #f7faff; font-weight: 600; }
+.evHost table.ev-tbl tr.ev-wbs td .ev-wid { color: var(--sap-blue); font-weight: 700; }
+.evHost table.ev-tbl tr.ev-task td { background: #fff; color: var(--text); }
+.evHost table.ev-tbl tr.ev-task td.ev-name { color: var(--text-muted); font-style: italic; }
+.evHost table.ev-tbl tr:hover td { background: #eef4fb; }
+.evHost .ev-wpm { font-size: 12px; color: var(--text-muted); }
+.evHost .ev-loe { color: #7b3fb3; font-weight: 700; }
+.evHost select.ev-msel { font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 4px 6px; max-width: 210px; }
+.evHost input.ev-pc { width: 60px; text-align: right; font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 4px 6px; }
+.evHost select.ev-sel { font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 4px 6px; }
+.evHost .ev-chk { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.evHost input.ev-pc:focus, .evHost select.ev-msel:focus, .evHost select.ev-sel:focus { outline: none; border-color: var(--sap-blue); box-shadow: 0 0 0 2px #d6e6f8; }
+.evHost td.ev-wbk { white-space: nowrap; }
+.evHost .ev-wbk-lbl { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); cursor: pointer; }
+.evHost tr.wb-row > td { background: #f4f8fd !important; padding: 0 !important; }
+.evHost .wb-wrap { margin: 2px 10px 12px 34px; border: 1px solid #cfe0f2; border-radius: 8px; background: #fff; padding: 12px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.evHost .wb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 10px; }
+.evHost .wb-title { font-weight: 700; color: var(--sap-blue); font-size: 13px; }
+.evHost .wb-bac, .evHost .wb-tot, .evHost .wb-per { font-size: 12px; color: var(--text); }
+.evHost .wb-tot strong { color: var(--sap-blue); }
+.evHost .wb-sub { color: var(--text-muted); font-weight: 400; }
+.evHost .wb-frozen { color: var(--bad); font-weight: 700; margin-left: 4px; }
+.evHost .wb-lock { color: var(--text-muted); font-size: 12px; }
+.evHost table.wb-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.evHost table.wb-tbl th { text-align: left; font-weight: 700; background: #fafafa; padding: 6px 10px; border-bottom: 1px solid #e6e6e6; }
+.evHost table.wb-tbl th.num, .evHost table.wb-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.evHost table.wb-tbl td { padding: 4px 10px; border-bottom: 1px solid #f0f0f0; }
+.evHost table.wb-tbl tfoot td { font-weight: 700; border-top: 2px solid #e0e0e0; background: #fafcff; }
+.evHost input.wb-name { width: 180px; font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 3px 6px; }
+.evHost input.wb-wt, .evHost input.wb-pc, .evHost input.wb-th { width: 56px; text-align: right; font-family: inherit; font-size: 12px; border: 1px solid #cdd8e3; border-radius: 4px; padding: 3px 6px; }
+.evHost input.wb-th { width: 66px; }
+.evHost input.wb-name:focus, .evHost input.wb-wt:focus, .evHost input.wb-pc:focus, .evHost input.wb-th:focus { outline: none; border-color: var(--sap-blue); box-shadow: 0 0 0 2px #d6e6f8; }
+.evHost .wb-mode { font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+.evHost button.wb-modebtn { font-family: inherit; font-size: 12px; color: var(--text); background: #fff; border: 1px solid #cfe0f2; padding: 3px 10px; cursor: pointer; }
+.evHost button.wb-modebtn:first-of-type { border-radius: 6px 0 0 6px; }
+.evHost button.wb-modebtn:last-of-type { border-radius: 0 6px 6px 0; border-left: none; }
+.evHost button.wb-modebtn.on { background: var(--sap-blue); color: #fff; border-color: var(--sap-blue); }
+.evHost button.wb-modebtn:disabled { opacity: .5; cursor: default; }
+.evHost button.wb-add { margin-top: 10px; font-family: inherit; font-size: 12px; color: var(--sap-blue); background: #eef5fd; border: 1px solid #cfe0f2; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+.evHost button.wb-add:hover { background: #e2eefb; }
+.evHost button.wb-x { font-family: inherit; font-size: 13px; color: var(--bad); background: none; border: none; cursor: pointer; padding: 2px 6px; }
+.evHost .wb-note { font-size: 12px; margin-top: 8px; }
+.evHost .wb-warn { color: var(--bad); }
+.evHost td.wb-del { text-align: center; }
