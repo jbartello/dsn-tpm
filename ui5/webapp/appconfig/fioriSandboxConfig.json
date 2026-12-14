@@ -35,7 +35,7 @@
       "description": "A&D Earned Value Management",
       "additionalInformation": "SAPUI5.Component=dassian.tpm.ui5",
       "applicationType": "URL",
-      "url": "../",
+      "url": "./",
       "navigationMode": "embedded"
     }
   }

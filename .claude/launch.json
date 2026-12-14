@@ -4,8 +4,24 @@
     {
       "name": "tpm-static",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8777"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8777"
+      ],
       "port": 8777
+    },
+    {
+      "name": "tpm-ui5",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "ui5",
+        "serve",
+        "--port",
+        "8099"
+      ],
+      "port": 8099,
+      "cwd": "ui5"
     }
   ]
 }

@@ -36,6 +36,15 @@ npm start
 
 `npm start` launches the UI5 dev server with the OData mock and opens the app.
 
+### Hosted as static files (GitHub Pages)
+
+The same `webapp/` folder also runs on any static web host, which is how it is published at
+`https://jbartello.github.io/dsn-tpm/ui5/webapp/index.html`. `webapp/bootstrap.js` checks whether
+the UI5 dev server is there; if not, it loads SAPUI5 from SAP's CDN (`ui5.sap.com`, the same 1.120
+release line) and `webapp/localService/staticMock.js` answers the OData V4 requests in the browser
+from the same `metadata.xml` and `data/*.json`. Edits made in the hosted app last until the page is
+reloaded. Add `?static` to the URL to try that mode on the dev server.
+
 Two entry points:
 - **`index.html`** — the app standalone (a tile launchpad home routes to each module).
 - **`flp.html`** — the app inside the full **Fiori Launchpad shell** (`sap.ushell` sandbox): SAP shell bar, user menu, with the app embedded. Boots straight into the app via the `#tpm-display` intent.

@@ -45,6 +45,9 @@
         "sap.ui.controllerExtensions": {
           "sap.fe.templates.ListReport.ListReportController": {
             "controllerName": "dassian.tpm.ui5.ext.ListReportExt"
+          },
+          "sap.fe.templates.ObjectPage.ObjectPageController": {
+            "controllerName": "dassian.tpm.ui5.ext.ListReportExt"
           }
         }
       }
@@ -245,7 +248,12 @@
           "type": "Component",
           "id": "ProjectsObjectPage",
           "name": "sap.fe.templates.ObjectPage",
-          "options": { "settings": { "contextPath": "/Projects" } }
+          "options": {
+            "settings": {
+              "contextPath": "/Projects",
+              "navigation": { "ControlAccounts": { "detail": { "route": "ControlAccountsObjectPage" } } }
+            }
+          }
         },
         "TargetEAC": {
           "type": "View",

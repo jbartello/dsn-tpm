@@ -39,24 +39,23 @@
           description: "A&D Earned Value Management",
           additionalInformation: "SAPUI5.Component=dassian.tpm.ui5",
           applicationType: "URL",
-          url: "../",
+          url: "./",
           navigationMode: "embedded"
         }
       }
     };
   </script>
-  <script src="resources/sap/ushell/bootstrap/sandbox2.js" id="sap-ushell-bootstrap"></script>
-  <script
-    id="sap-ui-bootstrap"
-    src="resources/sap-ui-core.js"
-    data-sap-ui-libs="sap.m, sap.ushell, sap.fe.templates"
-    data-sap-ui-theme="sap_horizon"
-    data-sap-ui-compat-version="edge"
-    data-sap-ui-async="true"
-    data-sap-ui-frame-options="allow"
-    data-sap-ui-resource-roots='{ "dassian.tpm.ui5": "./" }'
-    data-sap-ui-on-init="module:dassian/tpm/ui5/flpboot">
-  </script>
+  <!-- bootstrap.js loads UI5 from the dev server, or from SAP's CDN plus an
+       in-browser OData mock when the app is hosted as static files. -->
+  <script src="bootstrap.js" data-ushell="true" data-ui5-attrs='{
+    "data-sap-ui-libs": "sap.m, sap.ushell, sap.fe.templates",
+    "data-sap-ui-theme": "sap_horizon",
+    "data-sap-ui-compat-version": "edge",
+    "data-sap-ui-async": "true",
+    "data-sap-ui-frame-options": "allow",
+    "data-sap-ui-resource-roots": "{ \"dassian.tpm.ui5\": \"./\" }",
+    "data-sap-ui-on-init": "module:dassian/tpm/ui5/flpboot"
+  }'></script>
 </head>
 <body class="sapUiBody" id="content"></body>
 </html>

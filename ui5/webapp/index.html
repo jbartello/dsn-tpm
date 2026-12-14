@@ -16,16 +16,16 @@
     #rootComponentContainer .sapMNav,
     #rootComponentContainer .sapMNavItem { height: 100%; }
   </style>
-  <script
-    id="sap-ui-bootstrap"
-    src="resources/sap-ui-core.js"
-    data-sap-ui-theme="sap_horizon"
-    data-sap-ui-resource-roots='{ "dassian.tpm.ui5": "./" }'
-    data-sap-ui-oninit="module:sap/ui/core/ComponentSupport"
-    data-sap-ui-compat-version="edge"
-    data-sap-ui-async="true"
-    data-sap-ui-frame-options="trusted">
-  </script>
+  <!-- bootstrap.js loads UI5 from the dev server, or from SAP's CDN plus an
+       in-browser OData mock when the app is hosted as static files. -->
+  <script src="bootstrap.js" data-ui5-attrs='{
+    "data-sap-ui-theme": "sap_horizon",
+    "data-sap-ui-resource-roots": "{ \"dassian.tpm.ui5\": \"./\" }",
+    "data-sap-ui-oninit": "module:sap/ui/core/ComponentSupport",
+    "data-sap-ui-compat-version": "edge",
+    "data-sap-ui-async": "true",
+    "data-sap-ui-frame-options": "trusted"
+  }'></script>
 </head>
 <body class="sapUiBody">
   <div

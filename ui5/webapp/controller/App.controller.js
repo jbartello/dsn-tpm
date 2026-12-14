@@ -1,7 +1,15 @@
 sap.ui.define([
-  "sap/ui/core/mvc/Controller"
-], function (Controller) {
+  "sap/fe/core/rootView/RootViewBaseController",
+  "sap/m/MessageBox"
+], function (RootViewBaseController, MessageBox) {
   "use strict";
+
+  // The root view is a custom sap.tnt ToolPage shell, but Fiori elements pages
+  // (List Report / Object Page) call into the app's root view controller for
+  // row navigation, page binding and error pages (isFclEnabled,
+  // onContextBoundToView, updateUIStateForView, displayErrorPage, viewState...).
+  // Extending FE's RootViewBaseController provides all of that; it finds the
+  // page container through the manifest's routing controlId ("appContent").
 
   // object-page / list routes that should highlight their parent nav entry
   var ROUTE_TO_NAV = {
@@ -10,8 +18,9 @@ sap.ui.define([
     ProjectsObjectPage: "ProjectsList"
   };
 
-  return Controller.extend("dassian.tpm.ui5.controller.App", {
+  return RootViewBaseController.extend("dassian.tpm.ui5.controller.App", {
     onInit: function () {
+      RootViewBaseController.prototype.onInit.apply(this, arguments);
       this._router = this.getOwnerComponent().getRouter();
       this._router.attachRouteMatched(this._onRouteMatched, this);
     },
@@ -20,6 +29,13 @@ sap.ui.define([
       var item = evt.getParameter("item");
       var key = item && item.getKey && item.getKey();
       if (key) { this._router.navTo(key); }
+    },
+
+    displayErrorPage: function (sMessage, mParameters) {
+      MessageBox.error((mParameters && mParameters.description) || sMessage, {
+        title: (mParameters && mParameters.title) || undefined
+      });
+      return Promise.resolve(true);
     },
 
     onToggleNav: function () {
