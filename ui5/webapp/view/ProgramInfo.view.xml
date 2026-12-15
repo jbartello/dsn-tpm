@@ -9,9 +9,8 @@
     <subHeader>
       <OverflowToolbar>
         <Label text="Program"/>
-        <Select selectedKey="{ui>/program}" change=".onProgramChange">
-          <core:Item key="DEMO" text="Demo"/>
-          <core:Item key="MFG" text="MFG Program"/>
+        <Select selectedKey="{ui>/program}" change=".onProgramChange" items="{ui>/programs}">
+          <core:Item key="{ui>key}" text="{ui>text}"/>
         </Select>
         <ToolbarSeparator/>
         <Label text="Month End"/>

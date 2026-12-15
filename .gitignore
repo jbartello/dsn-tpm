@@ -1,0 +1,4 @@
+
+# local SAP credentials for the UI5 dev proxy
+ui5/.env
+.env

@@ -396,7 +396,7 @@ sap.ui.define([
       var period = this.getView().getModel("flt").getProperty("/period");
       var sIdx = Math.max(0, PERIODS.map(function (p) { return p.id; }).indexOf(period));
       var that = this;
-      model.bindList("/ControlAccounts").requestContexts(0, 500).then(function (ctxs) {
+      model.bindList("/ControlAccounts").requestContexts(0, 100000).then(function (ctxs) {
         var plan = 0, earned = 0, actual = 0, bac = 0, eac = 0, cas = [];
         ctxs.forEach(function (c) {
           var o = c.getObject();

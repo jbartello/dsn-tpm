@@ -51,6 +51,39 @@ Two entry points:
 
 Every module is reachable from the tile launchpad (9 tiles, matching the prototype's screens). Project Values / Project Setup / Baseline Change are Fiori elements List Reports + Object Pages; Risk Information, Project Analytics, Master Schedule + Monte Carlo, Variance Analysis, Project EAC and Artifacts & Reports are custom freestyle pages. A Demo / MFG program switch drives the custom pages.
 
+## Connect to SAP D25 (client 100)
+
+Run locally, the app can read live Earned Value data from D25: the OData V4
+services behind the D25 launchpad space `/VNO/SP_EV` (page `/VNO/PG_EV`,
+package `/VNO/EV_UI`).
+
+1. Create `ui5/.env` (git-ignored; copy `.env.example`) with your own D25 user:
+   `SAP_D25_USER=...` and `SAP_D25_PASSWORD=...`. D25 signs browsers in through
+   Microsoft SSO, which cannot run on localhost, so the dev server signs in with
+   basic auth instead.
+2. `npm start`. The header shows **D25 · client 100** when connected and
+   **Sample data** otherwise. Add `?mock` to the URL to use the sample data anyway.
+
+How it works: `d25-proxy.js` (a UI5 server middleware) forwards `/sap/...` to
+`https://d25app.dassian.org:44300` with `sap-client=100`.
+`webapp/localService/d25Adapter.js` reads the EV services once at startup and
+maps them onto the app's own entity sets, which `staticMock.js` then serves, so
+every screen runs unchanged:
+
+| TPM | D25 source |
+|---|---|
+| Program | EV project (`/VNO/C_EV_PROJECT_SD_UI` › `Project`) |
+| Project | linked PS project (`… › PSLink`) |
+| Control account | `… › ControlAccount` + burdened BCWS/BCWP/ACWP/BAC/EAC for the project's default status period (`/VNO/C_EV_PERFORMANCE_SD_UI` › `Performance`, CA tree) |
+| Baseline change | `/VNO/C_EV_BCR_SD_UI` › `BaselineChangeRequest` |
+| Risks, schedule activities | none on the EV page: empty |
+| Artifacts | sample catalog |
+
+Limits today: read-only (edits stay in the browser until reload); Earned Value
+Status is still the prototype's demo workbook; Analytics simulates the
+month-by-month history before D25's current totals. The GitHub Pages copy
+cannot reach D25 and always uses the sample data.
+
 ## Module → page mapping
 
 | Prototype screen | UI5 realization | Status |

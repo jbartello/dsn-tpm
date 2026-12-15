@@ -19,12 +19,12 @@
           </GenericTile>
           <GenericTile header="Project Values" subheader="Control Account Summary · EVM" press=".onOpenControlAccounts">
             <TileContent unit="accounts">
-              <NumericContent value="39" valueColor="Neutral" icon="sap-icon://table-view"/>
+              <NumericContent value="{ui>/counts/ControlAccounts}" valueColor="Neutral" icon="sap-icon://table-view"/>
             </TileContent>
           </GenericTile>
           <GenericTile header="Risk Information" subheader="Register &amp; 5×5 matrix" press=".onOpenRiskInfo">
             <TileContent unit="items">
-              <NumericContent value="13" valueColor="Critical" icon="sap-icon://alert"/>
+              <NumericContent value="{ui>/counts/Risks}" valueColor="Critical" icon="sap-icon://alert"/>
             </TileContent>
           </GenericTile>
           <GenericTile header="Project Analytics" subheader="EVM charts" press=".onOpenAnalytics">
@@ -34,7 +34,7 @@
           </GenericTile>
           <GenericTile header="Master Schedule" subheader="Monte Carlo schedule risk" press=".onOpenMasterSchedule">
             <TileContent unit="activities">
-              <NumericContent value="65" valueColor="Neutral" icon="sap-icon://gantt-bars"/>
+              <NumericContent value="{ui>/counts/ScheduleActivities}" valueColor="Neutral" icon="sap-icon://gantt-bars"/>
             </TileContent>
           </GenericTile>
           <GenericTile header="Variance Analysis" subheader="Format 5 VAR narratives" press=".onOpenVAR">
@@ -44,7 +44,7 @@
           </GenericTile>
           <GenericTile header="Project Setup" subheader="Projects &amp; control accounts" press=".onOpenSetup">
             <TileContent unit="projects">
-              <NumericContent value="4" valueColor="Neutral" icon="sap-icon://settings"/>
+              <NumericContent value="{ui>/counts/Projects}" valueColor="Neutral" icon="sap-icon://settings"/>
             </TileContent>
           </GenericTile>
           <GenericTile header="Project EAC" subheader="Estimate at completion" press=".onOpenEac">
@@ -54,12 +54,12 @@
           </GenericTile>
           <GenericTile header="Baseline Change" subheader="Change request log" press=".onOpenBcr">
             <TileContent unit="requests">
-              <NumericContent value="9" valueColor="Neutral" icon="sap-icon://request"/>
+              <NumericContent value="{ui>/counts/BaselineChanges}" valueColor="Neutral" icon="sap-icon://request"/>
             </TileContent>
           </GenericTile>
           <GenericTile header="Artifacts &amp; Reports" subheader="Program document catalog" press=".onOpenArtifacts">
             <TileContent unit="artifacts">
-              <NumericContent value="10" valueColor="Neutral" icon="sap-icon://documents"/>
+              <NumericContent value="{ui>/counts/Artifacts}" valueColor="Neutral" icon="sap-icon://documents"/>
             </TileContent>
           </GenericTile>
         </f:GridContainer>

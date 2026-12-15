@@ -56,10 +56,18 @@
     });
   }
 
-  var ready = get(base + "metadata.xml").then(function (xml) {
+  // A data provider (localService/d25Adapter.js) can supply some or all entity
+  // sets; any set it leaves out comes from data/<Set>.json.
+  var provider = window.__TPM_DATA_PROVIDER__;
+  var metaReady = get(base + "metadata.xml").then(function (xml) {
     metadataXml = xml;
     parseMetadata(xml);
+  });
+  var ready = metaReady.then(function () {
+    return provider ? provider() : {};
+  }).then(function (provided) {
     return Promise.all(Object.keys(meta.sets).map(function (set) {
+      if (provided[set]) { data[set] = provided[set]; return null; }
       return get(base + "data/" + set + ".json", true).then(function (rows) { data[set] = rows; }, function () { data[set] = []; });
     }));
   });
@@ -523,7 +531,10 @@
   proto.send = function (body) {
     var xhr = this, req = this.__mock;
     if (!req) { return origSend.apply(this, arguments); }
-    ready.then(function () {
+    // $metadata only needs the schema, so the app can start drawing while a
+    // data provider (D25) is still loading the rows.
+    var isMeta = /\/\$metadata$/.test(req.url.split("?")[0]) && req.method === "GET";
+    (isMeta ? metaReady : ready).then(function () {
       var res = /\$batch$/.test(req.url.split("?")[0]) && req.method === "POST"
         ? runBatch(String(body || ""), req.headers["content-type"])
         : safeHandle(req.method, req.url, body);

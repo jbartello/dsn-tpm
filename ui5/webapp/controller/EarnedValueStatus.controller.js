@@ -478,6 +478,14 @@ sap.ui.define([
 
     _render: function () {
       var html = this.byId("evHtml");
+      if (html && window.__TPM_D25__) {
+        // This screen is the prototype's Earned Value workbook, built on the
+        // demo WBS dictionary and time-phased plan (model/*.json). It has no
+        // D25 source yet, so it is not shown as if it were D25 data.
+        html.setContent("<div class=\"evHost\"><div class=\"placeholder-note\">Earned Value Status still runs on the prototype's demo WBS and is not connected to D25 yet. " +
+          "For D25 figures by control account use Project Values or Variance Analysis.</div></div>");
+        return;
+      }
       if (html) { html.setContent(renderEvStatus(this._progName(), this._projects())); }
     },
 

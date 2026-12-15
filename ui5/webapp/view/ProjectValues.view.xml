@@ -11,10 +11,9 @@
       <VBox class="sapUiMediumMargin">
         <HBox wrap="Wrap" alignItems="End" class="pvFilterBar sapUiSmallMarginBottom">
           <VBox class="pvFilterField"><Label text="Program" class="mcStatLbl"/>
-            <Select selectedKey="{ui>/program}" change=".onProgramChange" width="11rem">
-              <core:Item key="DEMO" text="Demo"/>
-              <core:Item key="MFG" text="MFG Program"/>
-            </Select>
+            <Select selectedKey="{ui>/program}" change=".onProgramChange" width="11rem" items="{ui>/programs}">
+          <core:Item key="{ui>key}" text="{ui>text}"/>
+        </Select>
           </VBox>
           <VBox class="pvFilterField"><Label text="Project" class="mcStatLbl"/>
             <Select selectedKey="{flt>/project}" change=".onFilterChange" items="{flt>/projects}" width="11rem">

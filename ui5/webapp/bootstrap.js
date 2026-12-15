@@ -7,7 +7,12 @@
  *    /resources and no mock server: UI5 is loaded from SAP's CDN and
  *    localService/staticMock.js answers the OData requests in the browser.
  *
- * Add ?static to the URL to force the static mode on the dev server.
+ *  - Under `ui5 serve` with D25 credentials in ui5/.env, the dev server's /sap
+ *    proxy reaches SAP D25 client 100: localService/d25Adapter.js loads the
+ *    Earned Value data from D25 and staticMock.js serves it to the app.
+ *
+ * Add ?static to the URL to force the static mode on the dev server, or ?mock
+ * to use the sample data even when D25 is reachable.
  * Usage: <script src="bootstrap.js" data-ui5-attrs='{...bootstrap data-* attributes...}'></script>
  */
 (function () {
@@ -27,11 +32,27 @@
     } catch (e) { return false; }
   }
 
+  function hasD25() {
+    if (/[?&]mock\b/.test(location.search)) { return false; }
+    try {
+      var x = new XMLHttpRequest();
+      x.open("HEAD", "/sap/public/ping", false);
+      x.send();
+      return x.status === 200;
+    } catch (e) { return false; }
+  }
+
   var dev = hasDevServer();
+  var d25 = dev && hasD25();
   var root = dev ? "" : CDN;
   var html = "";
   if (!dev) {
     window.__TPM_STATIC__ = true;
+  }
+  if (d25) {
+    html += '<script src="localService/d25Adapter.js"><\/script>';
+  }
+  if (!dev || d25) {
     html += '<script src="localService/staticMock.js"><\/script>';
   }
   if (withUshell) {

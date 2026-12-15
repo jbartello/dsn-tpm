@@ -36,6 +36,11 @@ sap.ui.define([
     { id: "2026-04", label: "Apr 2026", f: { plan: 0.86, earn: 0.80, act: 0.83 } },
     { id: "2026-05", label: "May 2026", f: { plan: 1.00, earn: 1.00, act: 1.00 } }
   ];
+  // With D25 connected there is no simulated history: one period, D25's own
+  // status period per project, with the figures exactly as D25 reports them.
+  if (window.__TPM_D25__) {
+    PERIODS.splice(0, PERIODS.length, { id: "2026-05", label: "D25 status period", f: { plan: 1, earn: 1, act: 1 } });
+  }
   var PERIOD_MAP = {};
   PERIODS.forEach(function (p) { PERIOD_MAP[p.id] = p; });
 
@@ -60,15 +65,27 @@ sap.ui.define([
     onProgramChange: function () { this.getView().getModel("pi").setProperty("/edit", false); this._load(); },
     onPeriodChange: function () { this._compute(); },
 
+    // A D25 EV project has no contract identification in the EV services:
+    // show its ID and description and leave the rest blank for the user.
+    _d25Info: function (prog) {
+      var ui = this.getOwnerComponent().getModel("ui");
+      var p = (ui.getProperty("/programs") || []).filter(function (x) { return x.key === prog; })[0] || {};
+      var info = {};
+      Object.keys(PROG_INFO.DEMO).forEach(function (k) { info[k] = ""; });
+      info.progName = p.description || prog;
+      info.progNo = prog;
+      return info;
+    },
+
     _load: function () {
       var prog = this._prog(), model = this.getOwnerComponent().getModel(), that = this;
-      model.bindList("/ControlAccounts").requestContexts(0, 500).then(function (ctxs) {
+      model.bindList("/ControlAccounts").requestContexts(0, 100000).then(function (ctxs) {
         var raw = [];
         ctxs.forEach(function (c) { var o = c.getObject(); if (o.ProgramID === prog) { raw.push(o); } });
         that._raw = raw;
         that._rawProg = prog;
         // identification + contract values: session edits override the shipped defaults
-        var info = Object.assign({}, PROG_INFO[prog] || PROG_INFO.DEMO, that._store[prog] || {});
+        var info = Object.assign({}, PROG_INFO[prog] || that._d25Info(prog), that._store[prog] || {});
         // seed the editable contract-value fields from the BAC-derived defaults
         // (only when not already set by a prior edit), matching the prototype.
         var bac = raw.reduce(function (t, o) { return t + (parseFloat(o.BAC) || 0); }, 0);
@@ -95,7 +112,8 @@ sap.ui.define([
         vac += parseFloat(o.VAC) || 0;
       });
       var cpi = actual ? earned / actual : 0, spi = plan ? earned / plan : 0;
-      var pct = Math.round((PV_PCT[prog] != null ? PV_PCT[prog] : 20) * f.earn);
+      var pct = window.__TPM_D25__ ? Math.round(bac ? earned / bac * 100 : 0)   // D25: BCWP / BAC
+        : Math.round((PV_PCT[prog] != null ? PV_PCT[prog] : 20) * f.earn);
 
       // Contract value / cost / fee / ceiling are user-editable (seeded in _load);
       // the budget-side figures (CBB/TAB/BAC/MR/UB) roll up from the WBS BAC.

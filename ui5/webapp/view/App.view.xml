@@ -13,7 +13,7 @@
         <tnt:ToolHeaderUtilitySeparator/>
         <Title text="Dassian Total Program Management" level="H2" wrapping="false" class="sapUiSmallMarginBegin"/>
         <ToolbarSpacer/>
-        <Text text="SAP" class="sapUiSmallMarginEnd"/>
+        <ObjectStatus text="{ui>/backend}" state="{= ${ui>/d25} ? 'Success' : 'None' }" icon="{= ${ui>/d25} ? 'sap-icon://connected' : 'sap-icon://disconnected' }" tooltip="Where this app reads its data" class="sapUiSmallMarginEnd"/>
       </tnt:ToolHeader>
     </tnt:header>
     <tnt:sideContent>

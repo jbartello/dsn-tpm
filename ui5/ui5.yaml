@@ -19,6 +19,11 @@ framework:
     - name: themelib_sap_horizon
 server:
   customMiddleware:
+    - name: d25-proxy
+      beforeMiddleware: csp
+      configuration:
+        url: https://d25app.dassian.org:44300
+        client: "100"
     - name: sap-fe-mockserver
       beforeMiddleware: csp
       configuration:
@@ -28,3 +33,11 @@ server:
             metadataPath: ./webapp/localService/mainService/metadata.xml
             mockdataPath: ./webapp/localService/mainService/data
             generateMockData: true
+---
+specVersion: "3.0"
+kind: extension
+type: server-middleware
+metadata:
+  name: d25-proxy
+middleware:
+  path: d25-proxy.js

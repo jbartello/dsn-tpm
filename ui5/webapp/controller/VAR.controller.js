@@ -21,6 +21,11 @@ sap.ui.define([
     { id: "2026-04", label: "Apr 2026", f: { plan: 0.86, earn: 0.80, act: 0.83 } },
     { id: "2026-05", label: "May 2026", f: { plan: 1.00, earn: 1.00, act: 1.00 } }
   ];
+  // With D25 connected there is no simulated history: one period, D25's own
+  // status period per project, with the figures exactly as D25 reports them.
+  if (window.__TPM_D25__) {
+    PERIODS.splice(0, PERIODS.length, { id: "2026-05", label: "D25 status period", f: { plan: 1, earn: 1, act: 1 } });
+  }
   var PERIOD_MAP = {};
   PERIODS.forEach(function (p) { PERIOD_MAP[p.id] = p; });
 
@@ -95,7 +100,7 @@ sap.ui.define([
 
     _load: function () {
       var prog = this._prog(), model = this.getOwnerComponent().getModel(), that = this;
-      model.bindList("/ControlAccounts").requestContexts(0, 500).then(function (ctxs) {
+      model.bindList("/ControlAccounts").requestContexts(0, 100000).then(function (ctxs) {
         var raw = [], projSet = {}, camSet = {};
         ctxs.forEach(function (c) {
           var o = c.getObject();
