@@ -283,6 +283,10 @@ table.s14-tbl td.s14-note { color: #6a6d70; white-space: normal; max-width: 24re
 .evHost table.ev-tbl th.num, .evHost table.ev-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .evHost table.ev-tbl td { padding: 5px 12px; border-bottom: 1px solid #f0f0f0; }
 .evHost table.ev-tbl td.ev-name { white-space: nowrap; }
+/* D25 status tree: 12 columns, so tighter than the workbook table. */
+.evHost table.ev-d25 { font-size: 12px; }
+.evHost table.ev-d25 th, .evHost table.ev-d25 td { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.evHost .tile-grid.ev-d25-tiles { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .evHost table.ev-tbl tr.ev-wbs td { background: #fff; }
 .evHost table.ev-tbl tr.ev-wbs.ev-wp td { background: #f7faff; font-weight: 600; }
 .evHost table.ev-tbl tr.ev-wbs td .ev-wid { color: var(--sap-blue); font-weight: 700; }

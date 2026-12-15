@@ -13,6 +13,16 @@
           <core:Item key="{ui>key}" text="{ui>text}"/>
         </Select>
           </VBox>
+          <VBox class="pvFilterField" visible="{ui>/d25}"><Label text="Status period" class="mcStatLbl"/>
+            <Select selectedKey="{ev>/period}" change=".onD25FilterChange" width="11rem" items="{ev>/periods}">
+              <core:Item key="{ev>id}" text="{ev>label}"/>
+            </Select>
+          </VBox>
+          <VBox class="pvFilterField" visible="{ui>/d25}"><Label text="Hierarchy" class="mcStatLbl"/>
+            <Select selectedKey="{ev>/tree}" change=".onD25FilterChange" width="17rem" items="{ev>/trees}">
+              <core:Item key="{ev>id}" text="{ev>label}"/>
+            </Select>
+          </VBox>
         </HBox>
         <core:HTML id="evHtml" content="&lt;div class=&quot;evHost&quot;&gt;&lt;/div&gt;"/>
       </VBox>

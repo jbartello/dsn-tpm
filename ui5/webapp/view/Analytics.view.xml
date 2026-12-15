@@ -22,7 +22,7 @@
     </subHeader>
     <content>
       <VBox class="sapUiMediumMargin">
-        <Text text="{= ${ui>/d25} ? 'Earned-value performance across the program. Current totals come from D25; the month-by-month history before them is simulated.' : 'Earned-value performance across the program. Simulated EVM time-phasing; all charts respond to the program and status period above.' }" class="sapUiSmallMarginBottom"/>
+        <Text text="{= ${ui>/d25} ? 'Earned-value performance across the program. Burdened figures from the D25 EV Performance service for the program and status period above.' : 'Earned-value performance across the program. Simulated EVM time-phasing; all charts respond to the program and status period above.' }" class="sapUiSmallMarginBottom"/>
         <core:HTML id="chartsHtml"/>
       </VBox>
     </content>

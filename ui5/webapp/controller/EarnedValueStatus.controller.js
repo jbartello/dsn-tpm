@@ -1,7 +1,9 @@
 sap.ui.define([
   "sap/ui/core/mvc/Controller",
-  "sap/m/MessageToast"
-], function (Controller, MessageToast) {
+  "sap/m/MessageToast",
+  "sap/ui/model/json/JSONModel",
+  "dassian/tpm/ui5/model/D25Performance"
+], function (Controller, MessageToast, JSONModel, D25) {
   "use strict";
 
   /* =====================================================================
@@ -426,17 +428,91 @@ sap.ui.define([
           "<tbody>" + rows + "</tbody></table></div></div></div></div>";
   }
 
+  // ---- D25: status tree from the EV Performance service ---------------------
+  // Read-only: progress is entered in D25 itself.
+  var d25 = { roots: [], kids: {}, expanded: {}, title: "", info: "", repaint: function () {} };
+  var NODE_TYPES = {
+    PJ: "Project", CA: "Control account", WP: "Work package", WB: "WBS element", HN: "Hierarchy node",
+    RT: "Total", RB: "Resource code", RN: "Not assigned"
+  };
+  var CRIT = { 1: "var(--bad)", 2: "var(--warn)", 3: "var(--good)" };
+
+  function d25Note(text) { return "<div class=\"evHost\"><div class=\"placeholder-note\">" + D25.esc(text) + "</div></div>"; }
+
+  function d25Index(nodes) {
+    var known = {};
+    nodes.forEach(function (n) { known[n.NodeKey] = true; });
+    d25.roots = []; d25.kids = {}; d25.expanded = {};
+    nodes.slice().sort(function (a, b) { return a.SortKey < b.SortKey ? -1 : a.SortKey > b.SortKey ? 1 : 0; }).forEach(function (n) {
+      var parent = n.ParentNodeKey;
+      if (parent && known[parent]) { (d25.kids[parent] = d25.kids[parent] || []).push(n); } else { d25.roots.push(n); }
+    });
+    // Small projects open fully, large ones on the first level.
+    (nodes.length > 200 ? d25.roots : nodes).forEach(function (n) { d25.expanded[n.NodeKey] = true; });
+  }
+
+  function renderD25() {
+    var total = d25.roots[0];
+    if (!total) { return d25Note("D25 has no nodes in this hierarchy for the selected period."); }
+    function whole(v) { return (Math.round(D25.num(v)) || 0).toLocaleString("en-US"); }
+    // As in the D25 app: CPI is undefined until there is both BCWP and ACWP.
+    function spi(n) { return D25.num(n.SPIBurdened).toFixed(2); }
+    function cpi(n) { return D25.num(n.BCWPBurdened) && D25.num(n.ACWPBurdened) ? D25.num(n.CPIBurdened).toFixed(2) : "–"; }
+    function pct(n) { return D25.num(n.BACBurdened) ? (D25.num(n.BCWPBurdened) / D25.num(n.BACBurdened) * 100).toFixed(1) + "%" : "–"; }
+    function cell(text, crit) {
+      return "<td class=\"num\"" + (CRIT[crit] && text !== "–" ? " style=\"color:" + CRIT[crit] + "\"" : "") + ">" + text + "</td>";
+    }
+    function tile(label, val, sub) {
+      return "<div class=\"tile\"><div class=\"t-label\">" + label + "</div><div class=\"t-value\">" + val + "</div><div class=\"t-sub\">" + sub + "</div></div>";
+    }
+    var rows = "";
+    (function walk(list, depth) {
+      list.forEach(function (n) {
+        var children = d25.kids[n.NodeKey] || [], open = !!d25.expanded[n.NodeKey];
+        var caret = children.length
+          ? "<span class=\"bd-caret\" onclick=\"DsnEV.d25Toggle('" + D25.esc(n.NodeKey) + "')\">" + (open ? "▾" : "▸") + "</span>"
+          : "<span class=\"bd-caret\"></span>";
+        rows += "<tr class=\"ev-wbs" + (children.length ? " ev-wp" : "") + "\"><td class=\"ev-name\" style=\"padding-left:" + (8 + depth * 16) + "px\">" + caret +
+          "<span class=\"ev-wid\" title=\"" + D25.esc(NODE_TYPES[n.NodeType] || n.NodeType) + "\">" + D25.esc(n.NodeID) + "</span>" + (n.NodeDescription ? " · " + D25.esc(n.NodeDescription) : "") + "</td>" +
+          cell(whole(n.BACBurdened)) + cell(whole(n.BCWSBurdened)) + cell(whole(n.BCWPBurdened)) + cell(whole(n.ACWPBurdened)) + cell(pct(n)) +
+          cell(whole(n.SVBurdened), n.SVBurdenedCriticality) + cell(whole(n.CVBurdened), n.CVBurdenedCriticality) +
+          cell(spi(n), n.SPIBurdenedCriticality) +
+          cell(cpi(n), n.CPIBurdenedCriticality) +
+          cell(n.ETCNotApplicable ? "–" : whole(n.EACBurdened)) +
+          cell(n.ETCNotApplicable ? "–" : whole(n.VACBurdened), n.VACBurdenedCriticality) + "</tr>";
+        if (open) { walk(children, depth + 1); }
+      });
+    })(d25.roots, 0);
+    var heads = ["BAC", "BCWS", "BCWP", "ACWP", "% Complete", "SV", "CV", "SPI", "CPI", "EAC", "VAC"];
+    return "<div class=\"evHost\"><p class=\"module-intro\">" + d25.info + "</p>" +
+      "<div class=\"tile-grid ev-d25-tiles\" style=\"margin-bottom:18px\">" +
+        tile("Budget at Complete", whole(total.BACBurdened), "BAC") +
+        tile("Earned Value (BCWP)", whole(total.BCWPBurdened), pct(total) + " complete") +
+        tile("SPI", spi(total), "BCWS " + whole(total.BCWSBurdened)) +
+        tile("CPI", cpi(total), "ACWP " + whole(total.ACWPBurdened)) +
+        (total.ETCNotApplicable ? "" : tile("Estimate at Complete", whole(total.EACBurdened), "VAC " + whole(total.VACBurdened))) +
+      "</div>" +
+      "<div class=\"card\"><div class=\"card-head\"><span class=\"ch-title\">" + D25.esc(d25.title) + "</span></div>" +
+        "<div class=\"card-body\" style=\"padding:0\"><div class=\"ev-wrap\"><table class=\"ev-tbl ev-d25\"><thead><tr><th>ID</th>" +
+        heads.map(function (h) { return "<th class=\"num\">" + h + "</th>"; }).join("") +
+        "</tr></thead><tbody>" + rows + "</tbody></table></div></div></div></div>";
+  }
+  function d25Toggle(nodeKey) { d25.expanded[nodeKey] = !d25.expanded[nodeKey]; d25.repaint(); }
+
   // The window namespace the inline HTML handlers call.
   var API = {
     evToggle: evToggle, evSetPeriod: evSetPeriod, evSetMethod: evSetMethod, evSetPC: evSetPC,
     evToggleLock: evToggleLock, evFinalize: evFinalize,
     wbToggle: wbToggle, wbSetName: wbSetName, wbSetWeight: wbSetWeight, wbSetHours: wbSetHours,
-    wbSetMode: wbSetMode, wbSetPC: wbSetPC, wbAddRow: wbAddRow, wbDelRow: wbDelRow
+    wbSetMode: wbSetMode, wbSetPC: wbSetPC, wbAddRow: wbAddRow, wbDelRow: wbDelRow,
+    d25Toggle: d25Toggle
   };
 
   return Controller.extend("dassian.tpm.ui5.controller.EarnedValueStatus", {
     onInit: function () {
       window.DsnEV = API;
+      this.getView().setModel(new JSONModel({ period: "", periods: [], tree: "CA", trees: [] }), "ev");
+      if (D25.active()) { this._loadD25(); return; }
       var html = this.byId("evHtml");
       _rerender = this._render.bind(this);
       if (!dataReady) {
@@ -473,19 +549,57 @@ sap.ui.define([
     onProgramChange: function () {
       var ui = this.getOwnerComponent().getModel("ui");
       PROGRAM = ui ? ui.getProperty("/program") : "DEMO";
+      this.getView().getModel("ev").setData({ period: "", periods: [], tree: "CA", trees: [] });
       this._render();
+    },
+    onD25FilterChange: function () { this._loadD25(); },
+
+    // D25 mode: one hierarchy of the program's EV project for the selected
+    // status period (at first the control account tree, default period).
+    _loadD25: function () {
+      var html = this.byId("evHtml"), ev = this.getView().getModel("ev"), that = this;
+      var program = this.getOwnerComponent().getModel("ui").getProperty("/program"), p = D25.project(program);
+      var call = this._call = (this._call || 0) + 1, st;
+      var current = function () { return call === that._call; };   // false once a filter changed meanwhile
+      if (!p) { html.setContent(d25Note("This program has no earned-value status period in D25 yet.")); return; }
+      html.setContent("<div class=\"evHost\"><p class=\"module-intro\">Loading earned value from D25…</p></div>");
+      D25.periods(p).then(function (list) {
+        if (!current()) { return null; }
+        if (!ev.getProperty("/periods").length) {
+          ev.setProperty("/periods", list);
+          ev.setProperty("/period", D25.defaultPeriod(p));
+        }
+        var id = ev.getProperty("/period");
+        st = list.filter(function (x) { return x.id === id; })[0];
+        if (!st) { throw new Error("period " + id + " is not in the period list"); }
+        return D25.scope(p, st);
+      }).then(function (sc) {
+        if (!sc || !current()) { return null; }
+        var names = { CA: "Control accounts / work packages", WBS: "WBS", OBS: "OBS", RBS: "Resource codes (RBS)", RPT: "Reporting hierarchy" };
+        var trees = sc.trees.map(function (t) {
+          return { id: t.TreeID, label: (names[t.TreeType] || t.TreeType) + (t.HierarchyID ? " " + t.HierarchyID : "") };
+        });
+        var byId = function (id) { return trees.filter(function (t) { return t.id === id; })[0]; };
+        var tree = byId(ev.getProperty("/tree")) || byId("CA") || trees[0];
+        ev.setProperty("/trees", trees);
+        ev.setProperty("/tree", tree.id);
+        return D25.nodes(p, st, sc.source, tree.id).then(function (nodes) {
+          if (!current()) { return; }
+          d25Index(nodes);
+          d25.title = tree.label;
+          d25.info = "Earned value for <strong>" + D25.esc(program) + "</strong> at " + D25.esc(sc.statusDate) + " (" + D25.sourceText(sc.source) +
+            "). Burdened " + D25.esc(p.ProjectCurrency || "amounts") + " from the D25 EV Performance service, read-only.";
+          d25.repaint = function () { html.setContent(renderD25()); };
+          d25.repaint();
+        });
+      }).catch(function (e) {
+        if (current()) { html.setContent(d25Note("Could not load earned value from D25: " + e.message)); }
+      });
     },
 
     _render: function () {
       var html = this.byId("evHtml");
-      if (html && window.__TPM_D25__) {
-        // This screen is the prototype's Earned Value workbook, built on the
-        // demo WBS dictionary and time-phased plan (model/*.json). It has no
-        // D25 source yet, so it is not shown as if it were D25 data.
-        html.setContent("<div class=\"evHost\"><div class=\"placeholder-note\">Earned Value Status still runs on the prototype's demo WBS and is not connected to D25 yet. " +
-          "For D25 figures by control account use Project Values or Variance Analysis.</div></div>");
-        return;
-      }
+      if (D25.active()) { this._loadD25(); return; }
       if (html) { html.setContent(renderEvStatus(this._progName(), this._projects())); }
     },
 

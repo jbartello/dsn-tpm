@@ -67,8 +67,8 @@ package `/VNO/EV_UI`).
 How it works: `d25-proxy.js` (a UI5 server middleware) forwards `/sap/...` to
 `https://d25app.dassian.org:44300` with `sap-client=100`.
 `webapp/localService/d25Adapter.js` reads the EV services once at startup and
-maps them onto the app's own entity sets, which `staticMock.js` then serves, so
-every screen runs unchanged:
+maps them onto the app's own entity sets, which `staticMock.js` then serves to
+the screens:
 
 | TPM | D25 source |
 |---|---|
@@ -79,10 +79,31 @@ every screen runs unchanged:
 | Risks, schedule activities | none on the EV page: empty |
 | Artifacts | sample catalog |
 
-Limits today: read-only (edits stay in the browser until reload); Earned Value
-Status is still the prototype's demo workbook; Analytics simulates the
-month-by-month history before D25's current totals. The GitHub Pages copy
-cannot reach D25 and always uses the sample data.
+Two screens read the EV Performance service (`/VNO/C_EV_PERFORMANCE_SD_UI`)
+directly, through `webapp/model/D25Performance.js`, when they are opened:
+
+| Screen | D25 source |
+|---|---|
+| Project Analytics: S-curve, cumulative CV/SV | `SCurve` |
+| Project Analytics: CPI/SPI trend, TCPI | `Trend` (a live period takes its CPI/SPI from `KPI`), `KPI` |
+| Project Analytics: cost per period, current-period CV/SV | `ByPeriod` |
+| Project Analytics: bullseye | `Performance`, control accounts of the CA tree |
+| Project Analytics: EAC forecasting, IEAC | `KPI`, `IndependentEAC` |
+| Earned Value Status | `Performance`, any hierarchy that `Scope` lists (opens on the CA/WP tree) |
+
+Both open on the project's default status period and offer every period in
+`Period`. Figures are burdened, as in the D25 EV Performance app. Closed periods
+read data source `C`; the open period reads `L` (**Live (now)** in the D25 app,
+which itself opens on **Live (nightly)** when a nightly load exists). Programs
+without a status period in D25 show a note instead of figures.
+
+To compare with D25, open its EV Performance app through the same proxy while
+`npm start` runs: `/sap/bc/ui5_ui5/vno/evperf/index.html`.
+
+Limits today: read-only (edits stay in the browser until reload, and Earned
+Value Status has no progress entry in D25 mode); D25 data is read once and kept
+until reload. The GitHub Pages copy cannot reach D25 and always uses the sample
+data.
 
 ## Module → page mapping
 

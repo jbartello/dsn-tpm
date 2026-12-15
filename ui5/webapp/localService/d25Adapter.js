@@ -119,7 +119,10 @@
     system: "D25",
     client: "100",
     defaultProgram: preferred ? preferred.ProjectExtID : "",
-    loadedAt: null
+    loadedAt: null,
+    // For model/D25Performance.js (Project Analytics, Earned Value Status).
+    perfProjects: perfProjects,
+    readPerformance: function (set, params) { return getAll(SVC.perf, set, params); }
   };
 
   // ---------------------------------------------------------- data provider
