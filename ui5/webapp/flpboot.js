@@ -7,7 +7,7 @@ sap.ui.define([], function () {
     if (window.sap && sap.ushell && sap.ushell.Container && sap.ushell.Container.createRenderer) {
       sap.ushell.Container.createRenderer("fiori2", true).then(function (r) {
         r.placeAt("content");
-        // Land directly in the TPM app (its tile Home is the launchpad), wrapped
+        // Land directly in the TPM app (it opens on Project Values), wrapped
         // in the Fiori launchpad shell chrome.
         if (!location.hash || location.hash === "" || location.hash === "#Shell-home") {
           location.hash = "#tpm-display";

@@ -25,7 +25,9 @@
     </subHeader>
     <content>
       <VBox class="sapUiMediumMargin">
-        <Text text="{= 'Contract and program header with performance rolled up for the current month-end (' + ${pi>/evms/period} + ').' }" class="sapUiSmallMarginBottom"/>
+        <Text text="{= 'Contract and program header with performance rolled up for the selected month-end (' + ${pi>/evms/period} + ').' }" class="sapUiSmallMarginBottom"/>
+
+        <MessageStrip text="{pi>/note}" visible="{= !!${pi>/note} }" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
 
         <!-- Rolled-up EVM KPIs -->
         <HBox wrap="Wrap" class="sapUiSmallMarginBottom">

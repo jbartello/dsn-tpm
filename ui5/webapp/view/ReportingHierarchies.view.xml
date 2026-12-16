@@ -1,0 +1,18 @@
+<mvc:View
+  controllerName="dassian.tpm.ui5.controller.ReportingHierarchies"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  displayBlock="true">
+  <!-- D25 only: shows the D25 launchpad on EVHierarchy-manageProject. The sample
+       data has no reporting hierarchies, so its menu leaves this page out. -->
+  <Page id="hierarchiesPage" title="Reporting Hierarchies" enableScrolling="{= !${ui>/d25} }">
+    <headerContent>
+      <Button text="Open in new tab" icon="sap-icon://action" type="Transparent" visible="{ui>/d25}" press=".onOpenLaunchpad"/>
+    </headerContent>
+    <content>
+      <core:HTML id="d25App" visible="{ui>/d25}"/>
+      <Text text="Reporting hierarchies are only available when the app is connected to D25." visible="{= !${ui>/d25} }" class="sapUiMediumMargin"/>
+    </content>
+  </Page>
+</mvc:View>

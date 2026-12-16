@@ -2,8 +2,9 @@ sap.ui.define([
   "sap/ui/core/mvc/Controller",
   "sap/ui/core/routing/HashChanger",
   "sap/ui/model/json/JSONModel",
-  "sap/m/MessageToast"
-], function (Controller, HashChanger, JSONModel, MessageToast) {
+  "sap/m/MessageToast",
+  "dassian/tpm/ui5/model/D25Performance"
+], function (Controller, HashChanger, JSONModel, MessageToast, D25) {
   "use strict";
 
   // Program / contract identification (ported from the prototype PROG_INFO).
@@ -36,11 +37,10 @@ sap.ui.define([
     { id: "2026-04", label: "Apr 2026", f: { plan: 0.86, earn: 0.80, act: 0.83 } },
     { id: "2026-05", label: "May 2026", f: { plan: 1.00, earn: 1.00, act: 1.00 } }
   ];
-  // With D25 connected there is no simulated history: one period, D25's own
-  // status period per project, with the figures exactly as D25 reports them.
-  if (window.__TPM_D25__) {
-    PERIODS.splice(0, PERIODS.length, { id: "2026-05", label: "D25 status period", f: { plan: 1, earn: 1, act: 1 } });
-  }
+  // With D25 connected the periods and their figures come from D25
+  // (model/D25Performance.js), so nothing is time-phased here.
+  if (D25.active()) { PERIODS = []; }
+  var AS_REPORTED = { plan: 1, earn: 1, act: 1 };
   var PERIOD_MAP = {};
   PERIODS.forEach(function (p) { PERIOD_MAP[p.id] = p; });
 
@@ -55,15 +55,44 @@ sap.ui.define([
       this.getView().setModel(new JSONModel({
         edit: false, hasData: false,
         info: {}, kpi: {}, budget: {}, evms: {},
-        period: "2026-05", periods: PERIODS.map(function (p) { return { key: p.id, text: p.label }; })
+        note: "", period: D25.active() ? "" : "2026-05", periods: PERIODS.map(function (p) { return { key: p.id, text: p.label }; })
       }), "pi");
       this._store = {};     // session edits to identification, per program
       this._load();
     },
     _prog: function () { return this.getOwnerComponent().getModel("ui").getProperty("/program"); },
 
-    onProgramChange: function () { this.getView().getModel("pi").setProperty("/edit", false); this._load(); },
-    onPeriodChange: function () { this._compute(); },
+    onProgramChange: function () {
+      var m = this.getView().getModel("pi");
+      m.setProperty("/edit", false);
+      if (D25.active()) { m.setProperty("/period", ""); }   // open on its default period
+      this._load();
+    },
+    onPeriodChange: function () {
+      if (D25.active()) { this._loadPeriod(); } else { this._compute(); }
+    },
+
+    // D25 mode: offer the program's periods and read the figures of the selected one.
+    _loadPeriod: function () {
+      var that = this, view = this.getView(), m = view.getModel("pi"), accounts = this._accounts || [];
+      var call = this._call = (this._call || 0) + 1;
+      var show = function (rows, note) {
+        if (call !== that._call) { return; }   // program or period changed meanwhile
+        view.setBusy(false);
+        that._raw = rows;
+        m.setProperty("/note", note);
+        that._compute();
+      };
+      view.setBusyIndicatorDelay(0).setBusy(true);
+      D25.monthEnds([this._rawProg], m.getProperty("/period")).then(function (p) {
+        if (call !== that._call) { return null; }
+        m.setProperty("/periods", p.periods);
+        m.setProperty("/period", p.period);
+        return D25.atPeriod(accounts, p.period);
+      }).then(function (r) {
+        if (r) { show(r.rows, ""); }
+      }).catch(function (e) { show([], "Could not load the figures from D25: " + e.message); });
+    },
 
     // A D25 EV project has no contract identification in the EV services:
     // show its ID and description and leave the rest blank for the user.
@@ -82,7 +111,7 @@ sap.ui.define([
       model.bindList("/ControlAccounts").requestContexts(0, 100000).then(function (ctxs) {
         var raw = [];
         ctxs.forEach(function (c) { var o = c.getObject(); if (o.ProgramID === prog) { raw.push(o); } });
-        that._raw = raw;
+        that._raw = that._accounts = raw;
         that._rawProg = prog;
         // identification + contract values: session edits override the shipped defaults
         var info = Object.assign({}, PROG_INFO[prog] || that._d25Info(prog), that._store[prog] || {});
@@ -94,13 +123,17 @@ sap.ui.define([
         if (info.cv == null) { info.cv = Math.round((parseFloat(info.tc) || 0) + (parseFloat(info.fee) || 0)); }
         if (info.ceiling == null) { info.ceiling = Math.round((parseFloat(info.cv) || 0) * 1.15); }
         that.getView().getModel("pi").setProperty("/info", info);
-        that._compute();
+        if (D25.active()) { that._loadPeriod(); } else { that._compute(); }
       });
     },
 
     _compute: function () {
       var prog = this._rawProg, m = this.getView().getModel("pi");
-      var per = PERIOD_MAP[m.getProperty("/period")] || PERIOD_MAP["2026-05"], f = per.f;
+      var id = m.getProperty("/period"), per = PERIOD_MAP[id] || PERIOD_MAP["2026-05"];
+      if (D25.active()) {
+        per = { label: (m.getProperty("/periods").filter(function (p) { return p.key === id; })[0] || {}).text || "", f: AS_REPORTED };
+      }
+      var f = per.f;
       var raw = this._raw || [], hasData = raw.length > 0;
       var plan = 0, earned = 0, actual = 0, bac = 0, eac = 0, vac = 0;
       raw.forEach(function (o) {

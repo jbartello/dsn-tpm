@@ -46,10 +46,10 @@ from the same `metadata.xml` and `data/*.json`. Edits made in the hosted app las
 reloaded. Add `?static` to the URL to try that mode on the dev server.
 
 Two entry points:
-- **`index.html`** — the app standalone (a tile launchpad home routes to each module).
+- **`index.html`** — the app standalone (opens on Project Values; the side menu leads to each module, and the tile page is at `#/Overview`).
 - **`flp.html`** — the app inside the full **Fiori Launchpad shell** (`sap.ushell` sandbox): SAP shell bar, user menu, with the app embedded. Boots straight into the app via the `#tpm-display` intent.
 
-Every module is reachable from the tile launchpad (9 tiles, matching the prototype's screens). Project Values / Project Setup / Baseline Change are Fiori elements List Reports + Object Pages; Risk Information, Project Analytics, Master Schedule + Monte Carlo, Variance Analysis, Project EAC and Artifacts & Reports are custom freestyle pages. A Demo / MFG program switch drives the custom pages.
+Every module is reachable from the side menu and from the tile page at `#/Overview` (9 tiles, matching the prototype's screens). Project Values / Project Setup / Baseline Change are Fiori elements List Reports + Object Pages; Risk Information, Project Analytics, Master Schedule + Monte Carlo, Variance Analysis, Project EAC and Artifacts & Reports are custom freestyle pages. A Demo / MFG program switch drives the custom pages. On Project Values the Program, Project and CAM filters take several values (none selected = all); the other pages work on one program, and follow the first one selected there.
 
 ## Connect to SAP D25 (client 100)
 
@@ -86,8 +86,24 @@ the user in `ui5/.env`. Reload the TPM app to see them on its other screens.
 **Open in new tab** opens it at its D25 address with your own sign-in. The
 sample-data mode keeps the prototype's setup screen.
 
-Two screens read the EV Performance service (`/VNO/C_EV_PERFORMANCE_SD_UI`)
-directly, through `webapp/model/D25Performance.js`, when they are opened:
+**Project EAC** does the same with the D25 app **EAC Workbench** (`EVPlan-eac`),
+and **Reporting Hierarchies**, under Project Setup in the menu, with
+`EVHierarchy-manageProject`. Reporting Hierarchies has no sample-data version, so
+it is in the menu only when D25 is connected. All three use
+`webapp/ext/D25Frame.js`.
+
+**Month End** on Project Values, Program Information and Variance Analysis, and
+**Status period** on Project Analytics and Earned Value Status, list the periods
+D25 has for the program as MM/YYYY (fiscal period and year; "(live)" marks the open
+one). The first three open on the program's default period and read the control
+account figures of another one when it is selected. With several programs on
+Project Values the list holds every period any of them has, and programs without
+the selected one are left out and named. Variance Analysis compares with the
+period before the selected one. Artifacts & Reports keeps its sample months.
+
+Project Analytics and Earned Value Status read the EV Performance service
+(`/VNO/C_EV_PERFORMANCE_SD_UI`) directly, also through
+`webapp/model/D25Performance.js`, when they are opened:
 
 | Screen | D25 source |
 |---|---|
@@ -107,11 +123,26 @@ without a status period in D25 show a note instead of figures.
 To compare with D25, open its EV Performance app through the same proxy while
 `npm start` runs: `/sap/bc/ui5_ui5/vno/evperf/index.html`.
 
-Limits today: apart from Project Setup the screens are read-only (edits stay in
-the browser until reload, and Earned Value Status has no progress entry in D25
+Limits today: apart from the three D25 apps above the screens are read-only
+(edits stay in the browser until reload, and Earned Value Status has no progress entry in D25
 mode); D25 data is read once and kept
 until reload. The GitHub Pages copy cannot reach D25 and always uses the sample
 data.
+
+### Hosted on D25
+
+The app is also uploaded to D25 as the UI5 app `ZDSN_TPM` (package `$TMP`, so no
+transport), where each user signs in as themselves:
+`https://d25app.dassian.org:44300/sap/bc/ui5_ui5/sap/zdsn_tpm/index.html?sap-client=100`
+
+It is a copy of `webapp/` without `flp.html`, `flpboot.js` and `appconfig/`, and
+does not follow this repository: upload it again after a change (service
+`/sap/opu/odata/UI5/ABAP_REPOSITORY_SRV`). Before every upload, set the 14-digit
+`?v=` number in `index.html` to the current date and time, or browsers keep the
+old files for up to a year.
+
+The app does not probe for files when it runs on D25 (see `bootstrap.js`); keep it
+that way, and check uploaded files with plain GET requests only.
 
 ## Module → page mapping
 
@@ -132,7 +163,7 @@ data.
 
 ### Phase 3 notes
 - **Object pages fixed.** The blank numeric fields were an `Edm.Decimal` representation bug: OData V4 carries decimals as JSON **strings**, but the mock emitted numbers, so UI5's Decimal type rendered them empty. Decimal mock fields are now strings; Control Account and Risk object pages fully populate.
-- **Launchpad.** `index.html` is the tile springboard; `flp.html` runs the same app inside the full `sap.ushell` Fiori Launchpad shell. The standalone runtime logs a non-fatal `navigationService.storeInnerAppStateAsync` message; navigation still completes.
+- **Launchpad.** `index.html` opens on Project Values, with the tile springboard at `#/Overview`; `flp.html` runs the same app inside the full `sap.ushell` Fiori Launchpad shell. The standalone runtime logs a non-fatal `navigationService.storeInnerAppStateAsync` message; navigation still completes.
 
 ## Production path
 

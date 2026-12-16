@@ -333,5 +333,5 @@ table.s14-tbl td.s14-note { color: #6a6d70; white-space: normal; max-width: 24re
 .evHost .wb-warn { color: var(--bad); }
 .evHost td.wb-del { text-align: center; }
 
-/* Project Setup in D25 mode: the D25 launchpad fills the page. */
+/* Pages that show a D25 app (ext/D25Frame.js): the D25 launchpad fills the page. */
 iframe.d25App { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

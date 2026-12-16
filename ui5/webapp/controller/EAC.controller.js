@@ -1,8 +1,9 @@
 sap.ui.define([
   "sap/ui/core/mvc/Controller",
   "sap/ui/core/routing/HashChanger",
-  "sap/ui/model/json/JSONModel"
-], function (Controller, HashChanger, JSONModel) {
+  "sap/ui/model/json/JSONModel",
+  "dassian/tpm/ui5/ext/D25Frame"
+], function (Controller, HashChanger, JSONModel, D25Frame) {
   "use strict";
 
   function fmtM(v) {
@@ -13,13 +14,20 @@ sap.ui.define([
         : s + "$" + a.toFixed(0);
   }
 
+  var D25_INTENT = "EVPlan-eac";
+
   return Controller.extend("dassian.tpm.ui5.controller.EAC", {
     onInit: function () {
+      if (D25Frame.active()) {
+        D25Frame.show(this.byId("d25App"), D25_INTENT, "Project EAC (D25)");
+        return;
+      }
       this.getView().setModel(new JSONModel({ items: [], totals: {} }), "eac");
       this._load();
     },
     _prog: function () { return this.getOwnerComponent().getModel("ui").getProperty("/program"); },
     onProgramChange: function () { this._load(); },
+    onOpenLaunchpad: function () { D25Frame.openInNewTab(D25_INTENT); },
     _load: function () {
       var prog = this._prog(), model = this.getOwnerComponent().getModel();
       model.bindList("/ControlAccounts").requestContexts(0, 100000).then(function (ctxs) {

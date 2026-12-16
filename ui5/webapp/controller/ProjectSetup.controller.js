@@ -3,8 +3,9 @@ sap.ui.define([
   "sap/ui/core/routing/HashChanger",
   "sap/ui/model/json/JSONModel",
   "sap/m/MessageToast",
-  "dassian/tpm/ui5/model/WbsStore"
-], function (Controller, HashChanger, JSONModel, MessageToast, WbsStore) {
+  "dassian/tpm/ui5/model/WbsStore",
+  "dassian/tpm/ui5/ext/D25Frame"
+], function (Controller, HashChanger, JSONModel, MessageToast, WbsStore, D25Frame) {
   "use strict";
 
   var OPTS = {
@@ -59,18 +60,12 @@ sap.ui.define([
       "</thead><tbody>" + body + "</tbody></table></div>";
   }
 
-  // D25 mode shows the D25 launchpad itself, on the app Manage EV Projects, so
-  // it looks and behaves as it does in D25 (top bar, user theme, variants). It
-  // is framed through the dev server's /sap proxy, because D25's own address
-  // needs Microsoft SSO, which does not run inside a frame. Edits are saved in
-  // D25 under the proxy's user.
-  var D25_HOST = "https://d25app.dassian.org:44300";
-  var D25_APP = "/sap/bc/ui2/flp?sap-client=100&sap-language=EN#EVProject-manage&/";
+  var D25_INTENT = "EVProject-manage";   // D25 app Manage EV Projects
 
   return Controller.extend("dassian.tpm.ui5.controller.ProjectSetup", {
     onInit: function () {
-      if (window.__TPM_D25__) {
-        this.byId("d25App").setContent('<iframe class="d25App" title="Manage EV Projects (D25)" src="' + D25_APP.replace(/&/g, "&amp;") + '"></iframe>');
+      if (D25Frame.active()) {
+        D25Frame.show(this.byId("d25App"), D25_INTENT, "Manage EV Projects (D25)");
         return;
       }
       this.getView().setModel(new JSONModel({
@@ -88,7 +83,7 @@ sap.ui.define([
     },
     _prog: function () { return this.getOwnerComponent().getModel("ui").getProperty("/program"); },
     onProgramChange: function () { this._load(); },
-    onOpenLaunchpad: function () { window.open(D25_HOST + D25_APP, "_blank", "noopener"); },
+    onOpenLaunchpad: function () { D25Frame.openInNewTab(D25_INTENT); },
 
     // ---------- WBS tree build ----------
     _load: function () {

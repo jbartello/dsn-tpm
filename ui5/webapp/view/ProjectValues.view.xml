@@ -11,26 +11,32 @@
       <VBox class="sapUiMediumMargin">
         <HBox wrap="Wrap" alignItems="End" class="pvFilterBar sapUiSmallMarginBottom">
           <VBox class="pvFilterField"><Label text="Program" class="mcStatLbl"/>
-            <Select selectedKey="{ui>/program}" change=".onProgramChange" width="11rem" items="{ui>/programs}">
-          <core:Item key="{ui>key}" text="{ui>text}"/>
-        </Select>
+            <MultiComboBox id="pvPrograms" selectedKeys="{flt>/programs}" selectionChange=".onProgramChange" items="{ui>/programs}"
+              placeholder="(All programs)" showSelectAll="true" showSecondaryValues="true" width="13.5rem">
+              <core:ListItem key="{ui>key}" text="{= ${ui>/d25} ? ${ui>key} : ${ui>text} }"
+                additionalText="{= ${ui>description} &amp;&amp; ${ui>description} !== ${ui>key} ? ${ui>description} : '' }"/>
+            </MultiComboBox>
           </VBox>
           <VBox class="pvFilterField"><Label text="Project" class="mcStatLbl"/>
-            <Select selectedKey="{flt>/project}" change=".onFilterChange" items="{flt>/projects}" width="11rem">
+            <MultiComboBox id="pvProjects" selectedKeys="{flt>/projects}" selectionChange=".onFilterChange" items="{flt>/projectOptions}"
+              placeholder="(All projects)" showSelectAll="true" width="13.5rem">
               <core:Item key="{flt>key}" text="{flt>text}"/>
-            </Select>
+            </MultiComboBox>
           </VBox>
           <VBox class="pvFilterField"><Label text="CAM" class="mcStatLbl"/>
-            <Select selectedKey="{flt>/cam}" change=".onFilterChange" items="{flt>/cams}" width="11rem">
+            <MultiComboBox id="pvCams" selectedKeys="{flt>/cams}" selectionChange=".onFilterChange" items="{flt>/camOptions}"
+              placeholder="(All CAMs)" showSelectAll="true" width="13.5rem">
               <core:Item key="{flt>key}" text="{flt>text}"/>
-            </Select>
+            </MultiComboBox>
           </VBox>
           <VBox class="pvFilterField"><Label text="Month End" class="mcStatLbl"/>
-            <Select selectedKey="{flt>/period}" change=".onFilterChange" items="{flt>/periods}" width="11rem">
+            <Select selectedKey="{flt>/period}" change=".onPeriodChange" items="{flt>/periods}" width="11rem">
               <core:Item key="{flt>key}" text="{flt>text}"/>
             </Select>
           </VBox>
         </HBox>
+
+        <MessageStrip text="{pv>/note}" visible="{= !!${pv>/note} }" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
 
         <HBox wrap="Wrap" class="sapUiSmallMarginBottom">
           <VBox class="mcStatBox"><Text text="BAC" class="mcStatLbl"/><Title text="{pv>/kpi/bacT}" level="H4"/></VBox>
@@ -61,8 +67,9 @@
         <Table items="{pv>/rows}" growing="true" growingThreshold="20" class="sapUiMediumMarginTop">
           <headerToolbar><OverflowToolbar><Title text="Control Account Summary"/></OverflowToolbar></headerToolbar>
           <columns>
+            <Column visible="{pv>/multiProgram}" width="10%"><Text text="Program"/></Column>
             <Column><Text text="WBS / CA"/></Column>
-            <Column><Text text="Description"/></Column>
+            <Column width="15%"><Text text="Description"/></Column>
             <Column><Text text="CAM"/></Column>
             <Column hAlign="End"><Text text="BCWS"/></Column>
             <Column hAlign="End"><Text text="BCWP"/></Column>
@@ -76,6 +83,7 @@
           <items>
             <ColumnListItem>
               <cells>
+                <Text text="{pv>program}"/>
                 <Text text="{pv>wbs}"/>
                 <Text text="{pv>desc}"/>
                 <Text text="{pv>cam}"/>

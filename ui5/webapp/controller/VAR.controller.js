@@ -8,8 +8,9 @@ sap.ui.define([
   "sap/m/TextArea",
   "sap/m/Label",
   "sap/m/Text",
-  "sap/m/VBox"
-], function (Controller, HashChanger, JSONModel, MessageToast, Dialog, Button, TextArea, Label, Text, VBox) {
+  "sap/m/VBox",
+  "dassian/tpm/ui5/model/D25Performance"
+], function (Controller, HashChanger, JSONModel, MessageToast, Dialog, Button, TextArea, Label, Text, VBox, D25) {
   "use strict";
 
   // Month-end periods with time-phasing factors (plan/earn/act), matching Project Values.
@@ -21,11 +22,10 @@ sap.ui.define([
     { id: "2026-04", label: "Apr 2026", f: { plan: 0.86, earn: 0.80, act: 0.83 } },
     { id: "2026-05", label: "May 2026", f: { plan: 1.00, earn: 1.00, act: 1.00 } }
   ];
-  // With D25 connected there is no simulated history: one period, D25's own
-  // status period per project, with the figures exactly as D25 reports them.
-  if (window.__TPM_D25__) {
-    PERIODS.splice(0, PERIODS.length, { id: "2026-05", label: "D25 status period", f: { plan: 1, earn: 1, act: 1 } });
-  }
+  // With D25 connected the periods and their figures come from D25
+  // (model/D25Performance.js), so nothing is time-phased here.
+  if (D25.active()) { PERIODS = []; }
+  var AS_REPORTED = { plan: 1, earn: 1, act: 1 };
   var PERIOD_MAP = {};
   PERIODS.forEach(function (p) { PERIOD_MAP[p.id] = p; });
 
@@ -48,11 +48,14 @@ sap.ui.define([
   function narrative(a) {
     function seg(label, pct, prior, status, idxName, idxVal) {
       var where = status === "out" ? "is out of tolerance" : "is approaching the tolerance limit";
+      var now = label + " " + where + " at " + pct.toFixed(1) + "% (" + idxName + " " + idxVal.toFixed(2) + ")";
+      if (prior == null) { return now + "."; }   // no earlier period to compare with
       var worsened = pct < prior, swing = Math.abs(pct - prior).toFixed(1);
       var trend = worsened
         ? "degraded from " + prior.toFixed(1) + "% last period — an unfavorable swing of " + swing + " pts"
         : "improved from " + prior.toFixed(1) + "% last period (+" + swing + " pts) but remains beyond tolerance";
-      return label + " " + where + " at " + pct.toFixed(1) + "% (" + idxName + " " + idxVal.toFixed(2) + "), " + trend + ".";
+      if (swing === "0.0") { trend = "unchanged from last period"; }
+      return now + ", " + trend + ".";
     }
     var parts = [];
     if (a.flagCV) { parts.push(seg("Cost variance", a.cvp, a.priorCVpct, a.cvStatus, "CPI", a.cpi)); }
@@ -62,9 +65,9 @@ sap.ui.define([
 
   return Controller.extend("dassian.tpm.ui5.controller.VAR", {
     onInit: function () {
-      this.getView().setModel(new JSONModel({ items: [], all: [], sum: {} }), "narr");
+      this.getView().setModel(new JSONModel({ items: [], all: [], sum: {}, note: "" }), "narr");
       this.getView().setModel(new JSONModel({
-        project: "", cam: "", period: "2026-05",
+        project: "", cam: "", period: D25.active() ? "" : "2026-05",
         projects: [], cams: [], periods: PERIODS.map(function (p) { return { key: p.id, text: p.label }; })
       }), "flt");
       this._raw = [];
@@ -81,7 +84,38 @@ sap.ui.define([
       this._persistCurrent();
       this.getView().getModel("flt").setProperty("/project", "");
       this.getView().getModel("flt").setProperty("/cam", "");
+      if (D25.active()) { this.getView().getModel("flt").setProperty("/period", ""); }   // open on its default period
       this._load();
+    },
+    onPeriodChange: function () {
+      this._persistCurrent();
+      if (D25.active()) { this._loadPeriod(); } else { this._compute(); }
+    },
+
+    // D25 mode: offer the program's periods and read the figures of the selected
+    // one, and of the one before it for the period-over-period comparison.
+    _loadPeriod: function () {
+      var that = this, view = this.getView(), flt = view.getModel("flt"), accounts = this._accounts || [];
+      var call = this._call = (this._call || 0) + 1;
+      var show = function (rows, prior, note) {
+        if (call !== that._call) { return; }   // program or period changed meanwhile
+        view.setBusy(false);
+        that._raw = rows;
+        that._prior = {};
+        prior.forEach(function (o) { that._prior[o.ID] = o; });
+        that._note = note;
+        that._compute();
+      };
+      view.setBusyIndicatorDelay(0).setBusy(true);
+      D25.monthEnds([this._rawProg], flt.getProperty("/period")).then(function (m) {
+        if (call !== that._call) { return null; }
+        flt.setProperty("/periods", m.periods);
+        flt.setProperty("/period", m.period);
+        var i = m.periods.map(function (p) { return p.key; }).indexOf(m.period);
+        return Promise.all([D25.atPeriod(accounts, m.period), i > 0 ? D25.atPeriod(accounts, m.periods[i - 1].key) : { rows: [] }]);
+      }).then(function (r) {
+        if (r) { show(r[0].rows, r[1].rows, ""); }
+      }).catch(function (e) { show([], [], "Could not load the figures from D25: " + e.message); });
     },
     onFilterChange: function () {
       this._persistCurrent();
@@ -109,13 +143,13 @@ sap.ui.define([
           if (o.ProjectID) { projSet[o.ProjectID] = true; }
           if (o.Manager) { camSet[o.Manager] = true; }
         });
-        that._raw = raw;
+        that._raw = that._accounts = raw;
         that._rawProg = prog;
         var flt = that.getView().getModel("flt");
         flt.setProperty("/projects", [{ key: "", text: "(All projects)" }].concat(Object.keys(projSet).map(function (k) { return { key: k, text: k }; })));
         flt.setProperty("/cams", [{ key: "", text: "(All CAMs)" }].concat(Object.keys(camSet).sort().map(function (k) { return { key: k, text: k }; })));
         that._seedPrior(prog, raw);
-        that._compute();
+        if (D25.active()) { that._loadPeriod(); } else { that._compute(); }
       });
     },
 
@@ -145,7 +179,7 @@ sap.ui.define([
     _compute: function () {
       var prog = this._rawProg, that = this;
       var flt = this.getView().getModel("flt").getData();
-      var f = (PERIOD_MAP[flt.period] || PERIOD_MAP["2026-05"]).f;
+      var f = D25.active() ? AS_REPORTED : (PERIOD_MAP[flt.period] || PERIOD_MAP["2026-05"]).f;
       var store = this._narr;
       var items = [], all = [], totBac = 0, wCPIn = 0, wSPIn = 0, totCV = 0, totSV = 0;
 
@@ -165,11 +199,20 @@ sap.ui.define([
         if (bcwp > 0) { totBac += bac; wCPIn += cpi * bac; wSPIn += spi * bac; totCV += cv; totSV += sv; }
 
         var rowStatus = (cvStatus === "out" || svStatus === "out") ? "out" : ((cvStatus === "watch" || svStatus === "watch") ? "watch" : "ok");
+        // Last period's percentages: from D25, or the prototype's fixed offset.
+        var prior = { cvp: cvp + 2.6, svp: svp + 2.6 };
+        var trend = rowStatus !== "ok" ? "▼ degrading" : "▲ stable/improving", trendState = rowStatus !== "ok" ? "Error" : "Success";
+        if (D25.active()) {
+          prior = that._priorPct(o.ID);
+          var worse = prior && (cvp < prior.cvp || svp < prior.svp);
+          trend = !prior ? "—" : (worse ? "▼ degrading" : "▲ stable/improving");
+          trendState = !prior ? "None" : (worse ? "Error" : "Success");
+        }
         all.push({
           wbs: o.ID, desc: o.Description, cam: o.Manager,
           cvpT: cvp.toFixed(1) + "%", svpT: svp.toFixed(1) + "%", cvState: stateOf(cvStatus), svState: stateOf(svStatus),
           cpiT: cpi.toFixed(2), spiT: spi.toFixed(2),
-          trend: rowStatus !== "ok" ? "▼ degrading" : "▲ stable/improving", trendState: rowStatus !== "ok" ? "Error" : "Success",
+          trend: trend, trendState: trendState,
           status: statusText(rowStatus), statusState: stateOf(rowStatus)
         });
 
@@ -178,7 +221,7 @@ sap.ui.define([
           id: o.ID, wbs: o.ID, desc: o.Description, cam: o.Manager, email: camEmail(o.Manager),
           bcws: bcws, bcwp: bcwp, acwp: acwp, cv: cv, cvp: cvp, sv: sv, svp: svp, vac: vac, bac: bac, eac: eac, cpi: cpi, spi: spi,
           cvStatus: cvStatus, svStatus: svStatus, flagCV: flagCV, flagSV: flagSV,
-          priorCVpct: cvp + 2.6, priorSVpct: svp + 2.6,
+          priorCVpct: prior ? prior.cvp : null, priorSVpct: prior ? prior.svp : null,
           bcwsT: fmtM(bcws), bcwpT: fmtM(bcwp), acwpT: fmtM(acwp),
           cvT: fmtM(cv) + " / " + cvp.toFixed(1) + "%", svT: fmtM(sv) + " / " + svp.toFixed(1) + "%", vacT: fmtM(vac),
           cpiT: cpi.toFixed(3), spiT: spi.toFixed(3),
@@ -201,8 +244,17 @@ sap.ui.define([
         svT: fmtM(totSV) + " (" + svAgg.toFixed(1) + "%)", svState: stateOf(pctStatus(svAgg)),
         alerts: String(items.length), alertState: items.length ? "Error" : "Success", alertSub: items.length ? "Need attention" : "All in tolerance"
       };
-      this.getView().getModel("narr").setData({ items: items, all: all, sum: sum });
+      this.getView().getModel("narr").setData({ items: items, all: all, sum: sum, note: this._note || "" });
       this._curPeriod = flt.period;
+    },
+
+    // CV% and SV% of a control account in the period before the selected one, or
+    // null if it had no earned value then.
+    _priorPct: function (id) {
+      var o = (this._prior || {})[id], ev = o ? parseFloat(o.EarnedValue) || 0 : 0;
+      if (!ev) { return null; }
+      var pv = parseFloat(o.PlannedValue) || 0, ac = parseFloat(o.ActualCost) || 0;
+      return { cvp: (ev - ac) / ev * 100, svp: pv ? (ev - pv) / pv * 100 : 0 };
     },
 
     onAiDraft: function (evt) {
@@ -220,16 +272,16 @@ sap.ui.define([
       var ctx = evt.getSource().getBindingContext("narr"), it = ctx.getObject(), p = ctx.getPath(), m = this.getView().getModel("narr");
       var flt = this.getView().getModel("flt").getData();
       var idx = -1;
-      PERIODS.forEach(function (pp, i) { if (pp.id === flt.period) { idx = i; } });
-      if (idx <= 0) { MessageToast.show("No earlier period than " + ((PERIOD_MAP[flt.period] || {}).label || flt.period) + "."); return; }
-      var prior = PERIODS[idx - 1];
-      var saved = this._narr[this._key(this._rawProg, prior.id, it.wbs)];
+      flt.periods.forEach(function (pp, i) { if (pp.key === flt.period) { idx = i; } });
+      if (idx <= 0) { MessageToast.show("No earlier period than " + ((flt.periods[idx] || {}).text || flt.period) + "."); return; }
+      var prior = flt.periods[idx - 1];
+      var saved = this._narr[this._key(this._rawProg, prior.key, it.wbs)];
       if (!saved || !(saved.rc || saved.im || saved.ca)) { MessageToast.show("No previous-period narrative on file for " + it.wbs + "."); return; }
       m.setProperty(p + "/rc", saved.rc);
       m.setProperty(p + "/im", saved.im);
       m.setProperty(p + "/ca", saved.ca);
       if (saved.gw) { m.setProperty(p + "/gw", saved.gw); }
-      MessageToast.show("Imported " + prior.label + " narrative for " + it.wbs + " — review and update for this period.");
+      MessageToast.show("Imported " + prior.text + " narrative for " + it.wbs + " — review and update for this period.");
     },
 
     onApprove: function (evt) {

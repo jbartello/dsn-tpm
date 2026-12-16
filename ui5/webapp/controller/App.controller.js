@@ -11,8 +11,10 @@ sap.ui.define([
   // Extending FE's RootViewBaseController provides all of that; it finds the
   // page container through the manifest's routing controlId ("appContent").
 
-  // object-page / list routes that should highlight their parent nav entry
+  // routes that should highlight another nav entry: the start page (Home) is
+  // Project Values, and object pages belong to their list
   var ROUTE_TO_NAV = {
+    Home: "ProjectValues",
     ControlAccountsObjectPage: "ControlAccountsList",
     BaselineChangesObjectPage: "BaselineChangesList",
     ProjectsObjectPage: "ProjectsList"
@@ -21,6 +23,9 @@ sap.ui.define([
   return RootViewBaseController.extend("dassian.tpm.ui5.controller.App", {
     onInit: function () {
       RootViewBaseController.prototype.onInit.apply(this, arguments);
+      // Reporting Hierarchies exists only in D25. Removed rather than hidden:
+      // Project Setup would keep its expand arrow.
+      if (!window.__TPM_D25__) { this.byId("navHierarchies").destroy(); }
       this._router = this.getOwnerComponent().getRouter();
       this._router.attachRouteMatched(this._onRouteMatched, this);
     },
@@ -53,9 +58,12 @@ sap.ui.define([
       if (!list) { return; }
       var found = null;
       list.getItems().forEach(function (it) {
-        if (it.getKey && it.getKey() === key) { found = it; }
+        [it].concat(it.getItems ? it.getItems() : []).forEach(function (entry) {
+          if (entry.getKey && entry.getKey() === key) { found = entry; }
+        });
       });
-      if (found) { sn.setSelectedItem(found); }
+      // The tile page (Overview) has no menu entry: clear the highlight there.
+      if (found || key === "Overview") { sn.setSelectedItem(found); }
     }
   });
 });

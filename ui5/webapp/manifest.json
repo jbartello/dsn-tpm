@@ -105,6 +105,11 @@
         {
           "pattern": ":?query:",
           "name": "Home",
+          "target": "TargetProjectValues"
+        },
+        {
+          "pattern": "Overview",
+          "name": "Overview",
           "target": "TargetHome"
         },
         {
@@ -131,6 +136,11 @@
           "pattern": "ProjectSetup",
           "name": "ProjectSetup",
           "target": "TargetProjectSetup"
+        },
+        {
+          "pattern": "ReportingHierarchies",
+          "name": "ReportingHierarchies",
+          "target": "TargetReportingHierarchies"
         },
         {
           "pattern": "Analytics",
@@ -311,6 +321,13 @@
           "type": "View",
           "id": "RiskInfo",
           "name": "dassian.tpm.ui5.view.RiskInfo",
+          "viewType": "XML",
+          "controlAggregation": "pages"
+        },
+        "TargetReportingHierarchies": {
+          "type": "View",
+          "id": "ReportingHierarchies",
+          "name": "dassian.tpm.ui5.view.ReportingHierarchies",
           "viewType": "XML",
           "controlAggregation": "pages"
         },

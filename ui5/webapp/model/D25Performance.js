@@ -3,7 +3,7 @@ sap.ui.define([], function () {
 
   /* =====================================================================
      Reads the D25 EV Performance service (/VNO/C_EV_PERFORMANCE_SD_UI) for
-     Project Analytics and Earned Value Status. Only usable in D25 mode, when
+     the screens with a period selection. Only usable in D25 mode, when
      localService/d25Adapter.js has set window.__TPM_D25__.
 
      All figures are the burdened measures, as in the D25 EV Performance app.
@@ -36,22 +36,89 @@ sap.ui.define([], function () {
   }
   function defaultPeriod(p) { return key(p.DefaultFiscalYear, p.DefaultFiscalPeriod); }
 
-  // Status periods of a project: [{ id, label, FiscalYear, FiscalPeriod }], oldest first.
+  // A period as MM/YYYY.
+  function periodText(r) { return ("0" + r.FiscalPeriod).slice(-2) + "/" + r.FiscalYear; }
+
+  // Status periods of a project: [{ id, label, live, FiscalYear, FiscalPeriod }], oldest first.
   function periods(p) {
-    return once("periods|" + p.ProjectUUID, function () {
+    return once("periods", function () {
       return read("Period", {
-        $filter: "ProjectUUID eq " + p.ProjectUUID,
-        $select: "FiscalYear,FiscalPeriod,PeriodLabel,MeasureSource",
-        $orderby: "FiscalYear,FiscalPeriod"
-      }).then(function (rows) {
-        return rows.sort(byPeriod).map(function (r) {
-          return {
-            id: key(r.FiscalYear, r.FiscalPeriod),
-            label: r.PeriodLabel + (r.MeasureSource === "L" ? " (live)" : ""),
-            FiscalYear: r.FiscalYear, FiscalPeriod: r.FiscalPeriod
-          };
-        });
+        $select: "ProjectUUID,FiscalYear,FiscalPeriod,MeasureSource",
+        $orderby: "ProjectUUID,FiscalYear,FiscalPeriod"
       });
+    }).then(function (rows) {
+      return rows.filter(function (r) { return r.ProjectUUID === p.ProjectUUID; }).sort(byPeriod).map(function (r) {
+        var live = r.MeasureSource === "L";
+        return {
+          id: key(r.FiscalYear, r.FiscalPeriod), label: periodText(r) + (live ? " (live)" : ""), live: live,
+          FiscalYear: r.FiscalYear, FiscalPeriod: r.FiscalPeriod
+        };
+      });
+    });
+  }
+
+  // Month End choices for one or more programs: every period any of them has,
+  // oldest first. Resolves to { periods: [{ key, text }], period }, where period
+  // is the current choice if it is still offered, else the default period of the
+  // first program that has one. Marked live only if it is live for all of them.
+  function monthEnds(programs, current) {
+    var found = programs.map(project).filter(Boolean);
+    return Promise.all(found.map(periods)).then(function (lists) {
+      var byId = {};
+      [].concat.apply([], lists).forEach(function (st) {
+        var e = byId[st.id] = byId[st.id] || { st: st, live: true };
+        e.live = e.live && st.live;
+      });
+      var options = Object.keys(byId).map(function (id) { return byId[id]; })
+        .sort(function (a, b) { return byPeriod(a.st, b.st); })
+        .map(function (e) { return { key: e.st.id, text: periodText(e.st) + (e.live ? " (live)" : "") }; });
+      if (!options.length) { return { periods: [{ key: "", text: "No status period" }], period: "" }; }
+      return { periods: options, period: byId[current] ? current : defaultPeriod(found[0]) };
+    });
+  }
+
+  // Performance rows of a project's control accounts for a period, by node key:
+  // the closed figures if there are any, else the live ones.
+  function accountRows(p, st) {
+    return once("accounts|" + p.ProjectUUID + "|" + st.id, function () {
+      return read("Performance", {
+        $filter: where(p, st) + " and TreeID eq 'CA' and NodeType eq 'CA'",
+        $select: "NodeKey,DataSource,BCWSBurdened,BCWPBurdened,ACWPBurdened,BACBurdened,EACBurdened",
+        $orderby: "NodeKey,DataSource"
+      }).then(function (rows) {
+        var source = ["C", "L", "N"].filter(function (s) { return rows.some(function (r) { return r.DataSource === s; }); })[0], map = {};
+        rows.forEach(function (r) { if (r.DataSource === source) { map[r.NodeKey] = r; } });
+        return map;
+      });
+    });
+  }
+
+  // The given /ControlAccounts rows with their figures for a period. They are
+  // loaded with each program's default period. Programs that do not have the
+  // period are left out and named in missing. Without a period id (no program
+  // has one) the rows stay as they are. Resolves to { rows, missing }.
+  function atPeriod(accounts, id) {
+    if (!id) { return Promise.resolve({ rows: accounts, missing: [] }); }
+    var names = accounts.map(function (o) { return o.ProgramID; }).filter(function (n, i, all) { return all.indexOf(n) === i; });
+    return Promise.all(names.map(function (name) {
+      var p = project(name);
+      if (!p) { return null; }
+      if (id === defaultPeriod(p)) { return "loaded"; }
+      return periods(p).then(function (list) {
+        var st = list.filter(function (x) { return x.id === id; })[0];
+        return st ? accountRows(p, st) : null;
+      });
+    })).then(function (res) {
+      var of = {}, info = window.__TPM_D25__;
+      names.forEach(function (n, i) { of[n] = res[i]; });
+      return {
+        rows: accounts.filter(function (o) { return of[o.ProgramID]; }).map(function (o) {
+          if (of[o.ProgramID] === "loaded") { return o; }
+          var ca = info.controlAccounts[o.ID];
+          return Object.assign({}, o, info.figures(of[o.ProgramID][ca.nodeKey], ca.target));
+        }),
+        missing: names.filter(function (n) { return !of[n]; })
+      };
     });
   }
 
@@ -95,7 +162,7 @@ sap.ui.define([], function () {
         return Promise.all([
           read("SCurve", {
             $filter: view, $orderby: "FiscalYear,FiscalPeriod",
-            $select: "FiscalYear,FiscalPeriod,PeriodLabel,IsStatusPeriod,CumBCWSBurdened,CumBCWPBurdened,CumACWPBurdened,EACProjectionBurdened"
+            $select: "FiscalYear,FiscalPeriod,IsStatusPeriod,CumBCWSBurdened,CumBCWPBurdened,CumACWPBurdened,EACProjectionBurdened"
           }),
           read("ByPeriod", {
             $filter: view, $orderby: "FiscalYear,FiscalPeriod",
@@ -136,7 +203,8 @@ sap.ui.define([], function () {
 
   return {
     active: function () { return !!window.__TPM_D25__; },
-    project: project, periods: periods, defaultPeriod: defaultPeriod,
+    project: project, periods: periods, defaultPeriod: defaultPeriod, periodText: periodText,
+    monthEnds: monthEnds, atPeriod: atPeriod,
     scope: scope, nodes: nodes, analytics: analytics,
     num: num, order: order, esc: esc,
     sourceText: function (source) { return source === "C" ? "closed period" : "live, calculated now"; }

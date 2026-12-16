@@ -22,13 +22,14 @@
           <core:Item key="{flt>key}" text="{flt>text}"/>
         </Select>
         <Label text="Month End"/>
-        <Select selectedKey="{flt>/period}" items="{flt>/periods}" change=".onFilterChange" autoAdjustWidth="true">
+        <Select selectedKey="{flt>/period}" items="{flt>/periods}" change=".onPeriodChange" autoAdjustWidth="true">
           <core:Item key="{flt>key}" text="{flt>text}"/>
         </Select>
       </OverflowToolbar>
     </subHeader>
     <content>
       <VBox class="sapUiMediumMargin">
+        <MessageStrip text="{narr>/note}" visible="{= !!${narr>/note} }" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
         <HBox wrap="Wrap" class="sapUiSmallMarginBottom">
           <VBox class="mcStatBox"><Text text="Cost Performance (CPI)" class="mcStatLbl"/><ObjectStatus text="{narr>/sum/cpiT}" state="{narr>/sum/cpiState}" class="pvKpiVal"/><Text text="{narr>/sum/cpiSub}" class="mcStatLbl"/></VBox>
           <VBox class="mcStatBox"><Text text="Schedule Performance (SPI)" class="mcStatLbl"/><ObjectStatus text="{narr>/sum/spiT}" state="{narr>/sum/spiState}" class="pvKpiVal"/><Text text="{narr>/sum/spiSub}" class="mcStatLbl"/></VBox>

@@ -354,7 +354,7 @@ sap.ui.define([
     var incOf = function (i, field) { return inc[i] ? D25.num(inc[i][field]) : 0; };
     var plotted = d.controlAccounts.filter(function (n) { return D25.num(n.BCWSBurdened) && D25.num(n.ACWPBurdened); });
     return {
-      d: d, sx: sx, labels: rows.map(function (r) { return r.PeriodLabel; }),
+      d: d, sx: sx, labels: rows.map(D25.periodText),
       pv: rows.map(function (r, i) { return { x: i, y: D25.num(r.CumBCWSBurdened) }; }),
       ev: upTo(function (r) { return D25.num(r.CumBCWPBurdened); }),
       ac: upTo(function (r) { return D25.num(r.CumACWPBurdened); }),
@@ -365,7 +365,7 @@ sap.ui.define([
       svInc: upTo(function (r, i) { return incOf(i, "BCWPBurdened") - incOf(i, "BCWSBurdened"); }),
       cpi: idx(trend, "CPIBurdened"), spi: idx(trend, "SPIBurdened"), tcpi: idx(tcpi, "TCPIBACBurdened"),
       hist: rows.map(function (r, i) {
-        return { label: r.PeriodLabel, pv: incOf(i, "BCWSBurdened"), ac: incOf(i, "ACWPBurdened"), etc: incOf(i, "ETCBurdened") };
+        return { label: D25.periodText(r), pv: incOf(i, "BCWSBurdened"), ac: incOf(i, "ACWPBurdened"), etc: incOf(i, "ETCBurdened") };
       }),
       scatter: plotted.map(function (n) {
         return { wbs: D25.esc(n.NodeID), label: D25.esc(n.NodeDescription), bac: D25.num(n.BACBurdened),

@@ -20,7 +20,8 @@
  *   Artifacts: document catalog, not program data      -> sample data/Artifacts.json
  *
  * Read-only: edits made in the app stay in the browser until reload. The
- * exception is Project Setup, which shows the D25 app Manage EV Projects.
+ * exceptions are Project Setup, Reporting Hierarchies and Project EAC, which
+ * show D25's own apps (ext/D25Frame.js).
  */
 (function () {
   "use strict";
@@ -107,6 +108,21 @@
     if (vac >= 0) { return 3; }
     return bac && vac / bac > -0.1 ? 2 : 1;
   }
+  // EV fields of a control account from its Performance row. Without a row (not
+  // in that period) there is only the target value.
+  function figures(p, target) {
+    var pv = p ? num(p.BCWSBurdened) : 0, ev = p ? num(p.BCWPBurdened) : 0, ac = p ? num(p.ACWPBurdened) : 0;
+    var bac = p ? num(p.BACBurdened) : num(target);
+    var eac = p ? num(p.EACBurdened) : bac;
+    var spi = pv ? ev / pv : 0, cpi = ac ? ev / ac : 0, vac = bac - eac;
+    return {
+      PlannedValue: dec(pv), EarnedValue: dec(ev), ActualCost: dec(ac),
+      ScheduleVariance: dec(ev - pv), CostVariance: dec(ev - ac),
+      SPI: dec(spi, 3), CPI: dec(cpi, 3),
+      BAC: dec(bac), EAC: dec(eac), VAC: dec(vac),
+      CPICriticality: idxCrit(cpi, !!ac), SPICriticality: idxCrit(spi, !!pv), VACCriticality: p ? vacCrit(vac, bac) : 0
+    };
+  }
   function uuidHex(u) { return String(u || "").replace(/-/g, "").toUpperCase(); }
 
   // ---------------------------------------------------------- startup info
@@ -121,8 +137,10 @@
     client: "100",
     defaultProgram: preferred ? preferred.ProjectExtID : "",
     loadedAt: null,
-    // For model/D25Performance.js (Project Analytics, Earned Value Status).
+    // For model/D25Performance.js.
     perfProjects: perfProjects,
+    figures: figures,
+    controlAccounts: {},   // [ControlAccount.ID] = { nodeKey, target }
     readPerformance: function (set, params) { return getAll(SVC.perf, set, params); }
   };
 
@@ -191,23 +209,15 @@
         if (caIds[id]) { id = program + ":" + id; }
         caIds[id] = true;
 
-        var p = perf["CA" + uuidHex(c.CAUUID)];
-        var pv = p ? num(p.BCWSBurdened) : 0, ev = p ? num(p.BCWPBurdened) : 0, ac = p ? num(p.ACWPBurdened) : 0;
-        var bac = p ? num(p.BACBurdened) : num(c.TargetValue);
-        var eac = p ? num(p.EACBurdened) : bac;
-        var spi = pv ? ev / pv : 0, cpi = ac ? ev / ac : 0, vac = bac - eac;
-        controlAccounts.push({
+        var nodeKey = "CA" + uuidHex(c.CAUUID), p = perf[nodeKey];
+        window.__TPM_D25__.controlAccounts[id] = { nodeKey: nodeKey, target: c.TargetValue };
+        controlAccounts.push(Object.assign({
           ID: id,
           ProgramID: program,
           ProjectID: owner.id,
           Description: c.Description || id,
-          Manager: c.CAMName || c.CAM || (p && p.CAManager) || "",
-          PlannedValue: dec(pv), EarnedValue: dec(ev), ActualCost: dec(ac),
-          ScheduleVariance: dec(ev - pv), CostVariance: dec(ev - ac),
-          SPI: dec(spi, 3), CPI: dec(cpi, 3),
-          BAC: dec(bac), EAC: dec(eac), VAC: dec(vac),
-          CPICriticality: idxCrit(cpi, !!ac), SPICriticality: idxCrit(spi, !!pv), VACCriticality: p ? vacCrit(vac, bac) : 0
-        });
+          Manager: c.CAMName || c.CAM || (p && p.CAManager) || ""
+        }, figures(p, c.TargetValue)));
       });
 
       function day(ts) {
