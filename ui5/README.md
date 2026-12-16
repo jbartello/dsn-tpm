@@ -79,6 +79,13 @@ the screens:
 | Risks, schedule activities | none on the EV page: empty |
 | Artifacts | sample catalog |
 
+**Project Setup** shows the D25 launchpad on the app **Manage EV Projects**
+(`EVProject-manage`) beside the TPM menu, framed through the proxy. It is the
+D25 app unchanged, and **edits made there are real**: they are saved in D25 under
+the user in `ui5/.env`. Reload the TPM app to see them on its other screens.
+**Open in new tab** opens it at its D25 address with your own sign-in. The
+sample-data mode keeps the prototype's setup screen.
+
 Two screens read the EV Performance service (`/VNO/C_EV_PERFORMANCE_SD_UI`)
 directly, through `webapp/model/D25Performance.js`, when they are opened:
 
@@ -100,8 +107,9 @@ without a status period in D25 show a note instead of figures.
 To compare with D25, open its EV Performance app through the same proxy while
 `npm start` runs: `/sap/bc/ui5_ui5/vno/evperf/index.html`.
 
-Limits today: read-only (edits stay in the browser until reload, and Earned
-Value Status has no progress entry in D25 mode); D25 data is read once and kept
+Limits today: apart from Project Setup the screens are read-only (edits stay in
+the browser until reload, and Earned Value Status has no progress entry in D25
+mode); D25 data is read once and kept
 until reload. The GitHub Pages copy cannot reach D25 and always uses the sample
 data.
 

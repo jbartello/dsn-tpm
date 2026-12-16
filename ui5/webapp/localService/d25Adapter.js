@@ -19,7 +19,8 @@
  *   Risks, ScheduleActivities: no EV service holds them -> empty
  *   Artifacts: document catalog, not program data      -> sample data/Artifacts.json
  *
- * Read-only: edits made in the app stay in the browser until reload.
+ * Read-only: edits made in the app stay in the browser until reload. The
+ * exception is Project Setup, which shows the D25 app Manage EV Projects.
  */
 (function () {
   "use strict";

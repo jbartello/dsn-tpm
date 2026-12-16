@@ -5,8 +5,13 @@
   xmlns:core="sap.ui.core"
   xmlns:f="sap.ui.layout.form"
   displayBlock="true">
-  <Page id="setupPage" title="Project Setup"
+  <!-- D25 mode: the page shows the D25 launchpad on "Manage EV Projects" (d25App).
+       Sample data: the prototype's own setup screen. -->
+  <Page id="setupPage" title="Project Setup" showSubHeader="{= !${ui>/d25} }" enableScrolling="{= !${ui>/d25} }"
         class="sapUiResponsiveContentPadding">
+    <headerContent>
+      <Button text="Open in new tab" icon="sap-icon://action" type="Transparent" visible="{ui>/d25}" press=".onOpenLaunchpad"/>
+    </headerContent>
     <subHeader>
       <OverflowToolbar>
         <Label text="Program"/>
@@ -16,7 +21,8 @@
       </OverflowToolbar>
     </subHeader>
     <content>
-      <VBox class="sapUiMediumMargin">
+      <core:HTML id="d25App" visible="{ui>/d25}"/>
+      <VBox class="sapUiMediumMargin" visible="{= !${ui>/d25} }">
 
         <Panel headerText="Project Header" class="sapUiSmallMarginBottom" expandable="true" expanded="false">
           <f:SimpleForm layout="ResponsiveGridLayout" editable="true"
