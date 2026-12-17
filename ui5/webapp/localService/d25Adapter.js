@@ -39,13 +39,17 @@
 
   // Synchronous GET used once at startup, before UI5 loads, so the app can
   // open on a real D25 program.
+  // Tried twice: one slow or failed answer should not switch the app to sample data.
   function getSync(url) {
-    var x = new XMLHttpRequest();
-    x.open("GET", url, false);
-    x.setRequestHeader("Accept", "application/json");
-    x.send();
-    if (x.status !== 200) { throw new Error(url + " " + x.status); }
-    return JSON.parse(x.responseText).value;
+    var x;
+    for (var i = 0; i < 2; i++) {
+      x = new XMLHttpRequest();
+      x.open("GET", url, false);
+      x.setRequestHeader("Accept", "application/json");
+      try { x.send(); } catch (e) { continue; }
+      if (x.status === 200) { return JSON.parse(x.responseText).value; }
+    }
+    throw new Error(url + " " + x.status);
   }
 
   // A few requests at a time, so the D25 work processes are not flooded.

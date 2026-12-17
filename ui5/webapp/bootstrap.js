@@ -49,12 +49,17 @@
   function hasD25() {
     if (/[?&]mock\b/.test(location.search)) { return false; }
     if (onSap) { return true; }
-    try {
-      var x = new XMLHttpRequest();
-      x.open("HEAD", "/sap/public/ping", false);
-      x.send();
-      return x.status === 200;
-    } catch (e) { return false; }
+    // The first request after the dev server starts can fail while the
+    // connection to D25 is set up, so try twice before using sample data.
+    for (var i = 0; i < 2; i++) {
+      try {
+        var x = new XMLHttpRequest();
+        x.open("HEAD", "/sap/public/ping", false);
+        x.send();
+        if (x.status === 200) { return true; }
+      } catch (e) { /* try again */ }
+    }
+    return false;
   }
 
   var dev = hasDevServer();
